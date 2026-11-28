@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { Link } from '@/lib/router-shim';
 import { useState } from 'react';
 import {
@@ -116,7 +116,7 @@ export default function ContactPage() {
   };
 
   return (
-    <main style={{ background: 'var(--background)', color: 'var(--foreground)' }}>
+    <main style={{ background: 'var(--background)', color: 'var(--foreground)', overflowX: 'hidden', width: '100%' }}>
       {/* Hero Header */}
       <section
         style={{
@@ -197,7 +197,7 @@ export default function ContactPage() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
             gap: '20px',
           }}
         >
@@ -361,7 +361,7 @@ export default function ContactPage() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
             gap: '40px',
             alignItems: 'start',
           }}
@@ -893,7 +893,7 @@ export default function ContactPage() {
                 borderRadius: '12px',
                 padding: '24px',
                 display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))',
                 gap: '20px',
               }}
             >
@@ -926,16 +926,17 @@ export default function ContactPage() {
                 borderRadius: '12px',
                 padding: '20px 24px',
                 display: 'flex',
+                flexWrap: 'wrap',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '16px',
               }}
             >
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--gold)', display: 'block' }}>
                   Need Direct Support?
                 </span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--foreground)' }}>
+                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--foreground)', wordBreak: 'break-word' }}>
                   Email: support@bamascollections.com
                 </span>
               </div>

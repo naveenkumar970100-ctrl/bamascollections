@@ -68,22 +68,6 @@ export function Pieces({
   }
 
   function handleBuyNow(p: any) {
-    const currentUser = user || (typeof window !== 'undefined' ? api.auth.getCurrentUser() : null);
-    if (!currentUser) {
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem(
-          'bamas_pending_booking',
-          JSON.stringify({
-            saree: p,
-            quantity: 1,
-            origin: window.location.pathname,
-          })
-        );
-        window.location.href = '/login';
-      }
-      return;
-    }
-
     if (onBuyNow) {
       onBuyNow(p);
     } else {

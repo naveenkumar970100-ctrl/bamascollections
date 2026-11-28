@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { Link, useNavigate } from '@/lib/router-shim';
 import { useState, useEffect } from 'react';
 import {
@@ -658,14 +658,6 @@ export default function CartPage() {
               type="button"
               disabled={items.length === 0 || hasOutOfStockItems}
               onClick={() => {
-                const currentUser = user || (typeof window !== 'undefined' ? api.auth.getCurrentUser() : null);
-                if (!currentUser) {
-                  if (typeof window !== 'undefined') {
-                    sessionStorage.setItem('bamas_pending_booking', JSON.stringify({ cartItems: items, origin: '/cart' }));
-                    window.location.href = '/login';
-                  }
-                  return;
-                }
                 setIsCheckout(true);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}

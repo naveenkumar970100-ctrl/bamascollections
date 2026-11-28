@@ -50,15 +50,24 @@ export function BookingCheckout({
       ? [{ ...saree, quantity }]
       : [];
 
-  // Delivery form state (with sensible patron defaults)
-  const [name, setName] = useState(user?.name || 'Valued Patron');
-  const [email, setEmail] = useState(user?.email || 'patron@bamascollections.com');
-  const [phone, setPhone] = useState(user?.phone || '9876543210');
-  const [street, setStreet] = useState(user?.address?.street || 'Road No. 36, Jubilee Hills');
-  const [city, setCity] = useState(user?.address?.city || 'Hyderabad');
-  const [state, setState] = useState(user?.address?.state || 'Telangana');
-  const [pincode, setPincode] = useState(user?.address?.postalCode || '500033');
-  const [editingAddress, setEditingAddress] = useState(false);
+  // Checkout step: logged-in customers go directly to 'payment'; guests fill 'details' first
+  const restoredFromDraftRef = useRef(false);
+  const [checkoutStep, setCheckoutStep] = useState<'details' | 'payment'>(() => {
+    if (typeof window !== 'undefined' && (user || api.auth.getCurrentUser())) {
+      return 'payment';
+    }
+    return 'details';
+  });
+  const [detailsError, setDetailsError] = useState('');
+
+  // Delivery form state (empty when guest so user fills their details; pre-filled when logged in)
+  const [name, setName] = useState(user?.name || '');
+  const [email, setEmail] = useState(user?.email || '');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [street, setStreet] = useState(user?.address?.street || '');
+  const [city, setCity] = useState(user?.address?.city || '');
+  const [state, setState] = useState(user?.address?.state || '');
+  const [pincode, setPincode] = useState(user?.address?.postalCode || '');
 
   // Dedicated Payment Method: UPI & QR Code Only
   const paymentMethod = 'UPI / QR Code';
@@ -159,16 +168,46 @@ export function BookingCheckout({
     reader.readAsDataURL(file);
   };
 
-  // Sync user details if patron signs in
+  // Restore saved delivery details & auto-advance to payment options after login/register
   useEffect(() => {
-    if (user) {
-      if (user.name) setName(user.name);
-      if (user.email) setEmail(user.email);
-      if (user.phone) setPhone(user.phone);
-      if (user.address?.street) setStreet(user.address.street);
-      if (user.address?.city) setCity(user.address.city);
-      if (user.address?.state) setState(user.address.state);
-      if (user.address?.postalCode) setPincode(user.address.postalCode);
+    if (typeof window === 'undefined') return;
+    try {
+      const activeUser = user || api.auth.getCurrentUser();
+      const draftStr = sessionStorage.getItem('bamas_checkout_draft');
+      if (draftStr) {
+        const draft = JSON.parse(draftStr);
+        sessionStorage.removeItem('bamas_checkout_draft');
+        restoredFromDraftRef.current = true;
+        if (draft.deliveryDetails) {
+          const d = draft.deliveryDetails;
+          if (d.name) setName(d.name);
+          if (d.email) setEmail(d.email);
+          if (d.phone) setPhone(d.phone);
+          if (d.street) setStreet(d.street);
+          if (d.city) setCity(d.city);
+          if (d.state) setState(d.state);
+          if (d.pincode) setPincode(d.pincode);
+        }
+        if (activeUser && draft.step === 'payment') {
+          setCheckoutStep('payment');
+        }
+      } else if (activeUser) {
+        // Already logged-in customer: skip details step and allow direct booking
+        setCheckoutStep('payment');
+      }
+    } catch {}
+  }, []);
+
+  // Sync user details if patron signs in (without overwriting restored draft fields)
+  useEffect(() => {
+    if (user && !restoredFromDraftRef.current) {
+      if (user.name) setName((prev) => prev || user.name);
+      if (user.email) setEmail((prev) => prev || user.email);
+      if (user.phone) setPhone((prev) => prev || user.phone || '');
+      if (user.address?.street) setStreet((prev) => prev || user.address?.street || '');
+      if (user.address?.city) setCity((prev) => prev || user.address?.city || '');
+      if (user.address?.state) setState((prev) => prev || user.address?.state || '');
+      if (user.address?.postalCode) setPincode((prev) => prev || user.address?.postalCode || '');
     }
   }, [user]);
 
@@ -742,6 +781,307 @@ export function BookingCheckout({
           </div>
         </div>
 
+        {/* 2-Step Checkout Progress Bar */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            background: '#f8fafc',
+            borderBottom: '1px solid #e2edf0',
+            fontSize: '0.74rem',
+            fontWeight: 700,
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setCheckoutStep('details')}
+            style={{
+              padding: '0.55rem 0.75rem',
+              border: 'none',
+              borderBottom: checkoutStep === 'details' ? '2.5px solid #d4af37' : '2.5px solid transparent',
+              background: checkoutStep === 'details' ? '#ffffff' : 'transparent',
+              color: checkoutStep === 'details' ? '#092330' : '#64748b',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.35rem',
+            }}
+          >
+            <span style={{
+              width: 18, height: 18, borderRadius: '50%',
+              background: checkoutStep === 'details' ? '#092330' : '#10b981',
+              color: '#ffffff', fontSize: '0.65rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              {checkoutStep === 'payment' ? '✓' : '1'}
+            </span>
+            <span>Delivery Details</span>
+          </button>
+
+          <div
+            style={{
+              padding: '0.55rem 0.75rem',
+              borderBottom: checkoutStep === 'payment' ? '2.5px solid #d4af37' : '2.5px solid transparent',
+              background: checkoutStep === 'payment' ? '#ffffff' : 'transparent',
+              color: checkoutStep === 'payment' ? '#092330' : '#94a3b8',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '0.35rem',
+            }}
+          >
+            <span style={{
+              width: 18, height: 18, borderRadius: '50%',
+              background: checkoutStep === 'payment' ? '#092330' : '#cbd5e1',
+              color: '#ffffff', fontSize: '0.65rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              2
+            </span>
+            <span>Payment Options</span>
+          </div>
+        </div>
+
+        {checkoutStep === 'details' ? (
+          /* STEP 1: Delivery & Contact Details Form */
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!name.trim() || name.trim().length < 2) {
+                setDetailsError('Please enter your full name.');
+                return;
+              }
+              if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+                setDetailsError('Please enter a valid email address.');
+                return;
+              }
+              if (!/^\d{10}$/.test(phone.replace(/\D/g, ''))) {
+                setDetailsError('Please enter a valid 10-digit mobile number.');
+                return;
+              }
+              if (!street.trim() || street.trim().length < 4) {
+                setDetailsError('Please enter your complete street / flat address.');
+                return;
+              }
+              if (!city.trim() || city.trim().length < 2) {
+                setDetailsError('Please enter your city.');
+                return;
+              }
+              if (!state.trim() || state.trim().length < 2) {
+                setDetailsError('Please enter your state.');
+                return;
+              }
+              if (!/^\d{6}$/.test(pincode.trim())) {
+                setDetailsError('Please enter a valid 6-digit pincode.');
+                return;
+              }
+
+              setDetailsError('');
+              const currentUser = user || (typeof window !== 'undefined' ? api.auth.getCurrentUser() : null);
+
+              if (!currentUser) {
+                if (typeof window !== 'undefined') {
+                  sessionStorage.setItem(
+                    'bamas_checkout_draft',
+                    JSON.stringify({
+                      deliveryDetails: {
+                        name: name.trim(),
+                        email: email.trim(),
+                        phone: phone.trim(),
+                        street: street.trim(),
+                        city: city.trim(),
+                        state: state.trim(),
+                        pincode: pincode.trim(),
+                      },
+                      step: 'payment',
+                    })
+                  );
+                  sessionStorage.setItem(
+                    'bamas_pending_booking',
+                    JSON.stringify(
+                      cartItems && cartItems.length > 0
+                        ? { cartItems, origin: window.location.pathname }
+                        : { saree: primaryItem, quantity: totalQty, origin: window.location.pathname }
+                    )
+                  );
+                  window.location.href = '/login';
+                }
+                return;
+              }
+
+              setCheckoutStep('payment');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            style={{
+              padding: '0.95rem 1.15rem 1.15rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.75rem',
+            }}
+          >
+            <div>
+              <h4 style={{ margin: '0 0 0.15rem', fontSize: '0.92rem', fontWeight: 800, color: '#092330' }}>
+                Delivery & Contact Details
+              </h4>
+              <p style={{ margin: 0, fontSize: '0.74rem', color: '#64748b' }}>
+                Enter your shipping details to proceed to checkout.
+              </p>
+            </div>
+
+            {detailsError && (
+              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px', padding: '0.5rem 0.75rem', color: '#dc2626', fontSize: '0.76rem', fontWeight: 600 }}>
+                {detailsError}
+              </div>
+            )}
+
+            <div
+              className="booking-address-grid"
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '0.6rem',
+                fontSize: '0.78rem',
+              }}
+            >
+              <div>
+                <label style={{ display: 'block', fontSize: '0.68rem', color: '#475569', fontWeight: 700, marginBottom: '3px' }}>
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Enter full name"
+                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.68rem', color: '#475569', fontWeight: 700, marginBottom: '3px' }}>
+                  Mobile Number *
+                </label>
+                <input
+                  type="tel"
+                  required
+                  maxLength={10}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  placeholder="10-digit mobile"
+                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div style={{ gridColumn: 'span 2' }}>
+                <label style={{ display: 'block', fontSize: '0.68rem', color: '#475569', fontWeight: 700, marginBottom: '3px' }}>
+                  Email Address *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div style={{ gridColumn: 'span 2' }}>
+                <label style={{ display: 'block', fontSize: '0.68rem', color: '#475569', fontWeight: 700, marginBottom: '3px' }}>
+                  Street / Flat Address *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={street}
+                  onChange={(e) => setStreet(e.target.value)}
+                  placeholder="House / Flat No., Building, Street"
+                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.68rem', color: '#475569', fontWeight: 700, marginBottom: '3px' }}>
+                  City *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="City"
+                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.68rem', color: '#475569', fontWeight: 700, marginBottom: '3px' }}>
+                  State *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={state}
+                  onChange={(e) => setState(e.target.value)}
+                  placeholder="State"
+                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div style={{ gridColumn: 'span 2' }}>
+                <label style={{ display: 'block', fontSize: '0.68rem', color: '#475569', fontWeight: 700, marginBottom: '3px' }}>
+                  Pincode (6 digits) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={6}
+                  value={pincode}
+                  onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="6-digit pincode"
+                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
+                />
+              </div>
+            </div>
+
+            {!user && (typeof window === 'undefined' || !api.auth.getCurrentUser()) && (
+              <div
+                style={{
+                  background: 'rgba(212, 175, 55, 0.1)',
+                  border: '1px solid rgba(212, 175, 55, 0.35)',
+                  borderRadius: '7px',
+                  padding: '0.5rem 0.75rem',
+                  fontSize: '0.72rem',
+                  color: '#715100',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                }}
+              >
+                <Lock size={13} color="#b89320" style={{ flexShrink: 0 }} />
+                <span>Next step: Sign in or create an account to continue to payment options.</span>
+              </div>
+            )}
+
+            <Button
+              type="submit"
+              disabled={hasOutOfStockItems || totalPrice <= 0}
+              style={{
+                background: hasOutOfStockItems || totalPrice <= 0 ? '#e2e8f0' : 'linear-gradient(135deg, #092330 0%, #0d3245 100%)',
+                color: hasOutOfStockItems || totalPrice <= 0 ? '#94a3b8' : '#ffffff',
+                fontWeight: 700,
+                fontSize: '0.88rem',
+                height: '44px',
+                borderRadius: '8px',
+                border: '1.5px solid #d4af37',
+                width: '100%',
+                cursor: hasOutOfStockItems || totalPrice <= 0 ? 'not-allowed' : 'pointer',
+              }}
+            >
+              Checkout · Proceed to Payment (₹{totalPrice.toLocaleString('en-IN')})
+            </Button>
+          </form>
+        ) : (
+          <>
         {/* Delivery Address Summary Bar */}
         <div
           className="booking-address-summary-bar"
@@ -764,7 +1104,7 @@ export function BookingCheckout({
           </div>
           <button
             type="button"
-            onClick={() => setEditingAddress(!editingAddress)}
+            onClick={() => setCheckoutStep('details')}
             style={{
               background: 'none',
               border: 'none',
@@ -776,78 +1116,9 @@ export function BookingCheckout({
               flexShrink: 0,
             }}
           >
-            {editingAddress ? 'Done' : 'Change'}
+            Change
           </button>
         </div>
-
-        {/* Collapsible Address Form if expanded */}
-        {editingAddress && (
-          <div
-            className="booking-address-grid"
-            style={{
-              padding: '0.65rem 1.15rem',
-              background: '#f8fafc',
-              borderBottom: '1px solid #e2edf0',
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '0.4rem',
-              fontSize: '0.75rem',
-            }}
-          >
-            <div>
-              <label style={{ display: 'block', fontSize: '0.65rem', color: '#64748b', fontWeight: 600 }}>Full Name</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Full Name"
-                style={{ width: '100%', padding: '4px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.75rem' }}
-              />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.65rem', color: '#64748b', fontWeight: 600 }}>Mobile Number</label>
-              <input
-                type="tel"
-                maxLength={10}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                placeholder="Mobile (10 digits)"
-                style={{ width: '100%', padding: '4px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.75rem' }}
-              />
-            </div>
-            <div style={{ gridColumn: 'span 2' }}>
-              <label style={{ display: 'block', fontSize: '0.65rem', color: '#64748b', fontWeight: 600 }}>Street Address</label>
-              <input
-                type="text"
-                value={street}
-                onChange={(e) => setStreet(e.target.value)}
-                placeholder="House / Flat / Street address"
-                style={{ width: '100%', padding: '4px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.75rem' }}
-              />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.65rem', color: '#64748b', fontWeight: 600 }}>City</label>
-              <input
-                type="text"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                placeholder="City"
-                style={{ width: '100%', padding: '4px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.75rem' }}
-              />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.65rem', color: '#64748b', fontWeight: 600 }}>Pincode (6 digits)</label>
-              <input
-                type="text"
-                maxLength={6}
-                value={pincode}
-                onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="500033"
-                style={{ width: '100%', padding: '4px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.75rem' }}
-              />
-            </div>
-          </div>
-        )}
 
         {/* Payment Methods Section: UPI & QR Code Only */}
         <div
@@ -1290,6 +1561,8 @@ export function BookingCheckout({
             <span>Silk Mark Certified 100% Pure Handloom · Insured Transit</span>
           </div>
         </div>
+          </>
+        )}
       </div>
 
       {/* Realtime Scan & Pay Full Screen QR Modal */}

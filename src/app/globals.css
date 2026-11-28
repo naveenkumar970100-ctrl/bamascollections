@@ -566,7 +566,8 @@ body::-webkit-scrollbar,
 @media (max-width: 768px) {
   .bamas-mobile-bottom-nav {
     display: grid !important;
-    grid-template-columns: repeat(4, 1fr) !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    max-width: 100vw !important;
   }
   .customer-main-content {
     padding-bottom: 74px !important;
@@ -4619,7 +4620,8 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
   /* 2. Ensure Bottom Navigation Bar Remains Visible */
   .bamas-mobile-bottom-nav {
     display: grid !important;
-    grid-template-columns: repeat(4, 1fr) !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    max-width: 100vw !important;
     z-index: 899 !important;
   }
 
