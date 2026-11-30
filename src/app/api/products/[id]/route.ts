@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Product from '@/models/Product';
 import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
+import { ensureCloudinaryUrl, ensureCloudinaryUrls } from '@/lib/cloudinary';
 import mongoose from 'mongoose';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -37,6 +38,16 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
     const { id } = await params;
     const body = await req.json();
+
+    if (body.image) {
+      body.image = await ensureCloudinaryUrl(body.image, 'bamascollections/products');
+    }
+    if (Array.isArray(body.images)) {
+      body.images = await ensureCloudinaryUrls(body.images, 'bamascollections/products');
+    }
+    if (!body.image && body.images?.length > 0) {
+      body.image = body.images[0];
+    }
 
     const product = await Product.findByIdAndUpdate(id, body, {
       new: true,

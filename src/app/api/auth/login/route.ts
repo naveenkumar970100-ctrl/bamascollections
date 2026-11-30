@@ -3,9 +3,8 @@ import connectDB from '@/lib/mongodb';
 import User from '@/models/User';
 import { generateToken, jsonResponse, errorResponse } from '@/lib/auth';
 
-const ensureAdminUser = async () => {
+const ensureAdminUser = async (adminEmail: string) => {
   try {
-    const adminEmail = 'admin@bamas.com';
     let adminUser = await User.findOne({ email: adminEmail }).select('+password');
     if (!adminUser) {
       await User.create({
@@ -35,8 +34,9 @@ export async function POST(req: NextRequest) {
       return errorResponse('Please provide email/phone number and password', 400);
     }
 
-    if (loginIdentifier.toLowerCase() === 'admin@bamas.com') {
-      await ensureAdminUser();
+    const lowerId = loginIdentifier.toLowerCase();
+    if (lowerId === 'admin@bamas.com' || lowerId === 'admin@gmail.com') {
+      await ensureAdminUser(lowerId);
     }
 
     const isEmail = loginIdentifier.includes('@');
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
           ],
         }).select('+password');
 
-    if (!user || !(await user.matchPassword(password))) {
+    if (!user || !(await (user as any).matchPassword(password))) {
       return errorResponse('Invalid credentials. Please verify your email/phone and password', 401);
     }
 

@@ -1,16 +1,10 @@
 import { NextRequest } from 'next/server';
-import { v2 as cloudinary } from 'cloudinary';
 import { jsonResponse, errorResponse } from '@/lib/auth';
-
-cloudinary.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME || 'ddgjubbbx',
-  api_key: process.env.CLOUDINARY_API_KEY || '741746916456468',
-  api_secret: process.env.CLOUDINARY_API_SECRET || 'cwCBl397PPnJZ6I561wwyd5QsIo',
-  secure: true,
-});
+import { getCloudinaryConfig } from '@/lib/cloudinary';
 
 export async function POST(req: NextRequest) {
   try {
+    const { cloudinary } = getCloudinaryConfig();
     const formData = await req.formData();
     const file = formData.get('image') as File | null;
     const folder = (formData.get('folder') as string) || 'bamascollections/products';

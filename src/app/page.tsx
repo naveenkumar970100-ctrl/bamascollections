@@ -50,19 +50,29 @@ export default function Home() {
   const { data: configResp } = useQuery({
     queryKey: ['siteConfig'],
     queryFn: () => api.siteConfig.get(),
-    staleTime: 1000 * 60 * 10,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
     retry: 1,
   });
 
   const { data: productsResp } = useQuery({
     queryKey: ['featuredProducts'],
     queryFn: () => api.products.getAll(),
-    staleTime: 1000 * 15, // 15 seconds so new sarees reflect immediately
+    staleTime: 0,
+    refetchOnMount: 'always',
     refetchOnWindowFocus: true,
     retry: 1,
   });
 
-  const heroImage = configResp?.data?.heroBannerUrl || hero;
+  const siteCfg = configResp?.data;
+  const heroImage = siteCfg?.heroBannerUrl || hero;
+  const brandName = siteCfg?.brandName || 'Bamas Collection';
+  const tagline = siteCfg?.tagline || 'Tradition, beautifully reimagined';
+  const heroHeading = siteCfg?.heroHeading || 'Bamas Collection · Timeless sarees. Modern you.';
+  const heroSubheading =
+    siteCfg?.heroSubheading ||
+    'For the moments that become memories.\nDiscover sarees as beautifully individual as you.';
 
   const [activeCategory, setActiveCategory] = useState('All');
   const [selectedSaree, setSelectedSaree] = useState<any | null>(null);
@@ -218,18 +228,20 @@ export default function Home() {
             <Sparkles size={13} className="gold-sparkle" />
             <span>Pure Mulberry Silk · Certified Handloom</span>
           </div>
-          <span className="eyebrow delay-1">Tradition, beautifully reimagined</span>
+          <span className="eyebrow delay-1">{tagline}</span>
           <h1 className="delay-2">
-            Bamas Collection
-            <br />
-            <em>Timeless sarees.</em>
-            <br />
-            Modern you.
+            {heroHeading.includes('·') ? (
+              <>
+                {heroHeading.split('·')[0].trim()}
+                <br />
+                <em>{heroHeading.split('·').slice(1).join('·').trim()}</em>
+              </>
+            ) : (
+              heroHeading
+            )}
           </h1>
-          <p className="delay-3">
-            For the moments that become memories.
-            <br />
-            Discover sarees as beautifully individual as you.
+          <p className="delay-3" style={{ whiteSpace: 'pre-line' }}>
+            {heroSubheading}
           </p>
           <div className="delay-4">
             <Button asChild className="hero-button">

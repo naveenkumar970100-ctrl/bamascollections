@@ -81,6 +81,9 @@ userSchema.methods.matchPassword = async function (enteredPassword: string) {
   return await bcrypt.compare(enteredPassword, this.password);
 };
 
-export const User = mongoose.models.User || mongoose.model('User', userSchema);
+const createUserModel = () => mongoose.model('User', userSchema);
+export const User: ReturnType<typeof createUserModel> =
+  (mongoose.models.User as ReturnType<typeof createUserModel>) ||
+  createUserModel();
 
 export default User;

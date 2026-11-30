@@ -18,6 +18,7 @@ import {
   UploadCloud,
   Image as ImageIcon,
   AlertCircle,
+  Package,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCustomer } from './auth-context';

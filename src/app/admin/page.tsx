@@ -1,6 +1,7 @@
 'use client';
 import { useNavigate } from '@/lib/router-shim';
 import { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard,
   CalendarCheck,
@@ -92,27 +93,24 @@ const fallbackSareeImages: Record<string, string> = {
 type TabType = 'overview' | 'bookings' | 'payments' | 'collections' | 'customers' | 'reviews' | 'inquiries' | 'settings' | 'profile';
 
 export default function AdminPage() {
+  const [mounted, setMounted] = useState(false);
   const { user, ready } = useCustomer();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<TabType>('overview');
-  const [isMobile, setIsMobile] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return window.innerWidth < 768;
-    }
-    return false;
-  });
-  const [sidebarOpen, setSidebarOpen] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return window.innerWidth >= 768;
-    }
-    return true;
-  });
+  const [isMobile, setIsMobile] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   useEffect(() => {
+    setMounted(true);
+    const mobile = window.innerWidth < 768;
+    setIsMobile(mobile);
+    setSidebarOpen(!mobile);
+
     const handleResize = () => {
-      const mobile = window.innerWidth < 768;
-      setIsMobile(mobile);
+      const m = window.innerWidth < 768;
+      setIsMobile(m);
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -168,8 +166,8 @@ export default function AdminPage() {
     tagline: 'Timeless Sarees. Modern You.',
     heroHeading: 'Bamas Collection · Timeless sarees. Modern you.',
     heroSubheading: 'For the moments that become memories. Discover sarees as beautifully individual as you.',
-    heroBannerUrl: 'https://res.cloudinary.com/ddgjubbbx/image/upload/v1792690710/bamascollections/branding/saree-hero-banner.jpg',
-    logoUrl: 'https://res.cloudinary.com/ddgjubbbx/image/upload/v1792690709/bamascollections/branding/bamas-logo.jpg',
+    heroBannerUrl: 'https://res.cloudinary.com/teidw99h/image/upload/bamascollections/products/saree-hero.jpg',
+    logoUrl: 'https://res.cloudinary.com/teidw99h/image/upload/bamascollections/branding/bamas-logo.jpg',
     contactEmail: 'support@bamascollections.com',
     contactPhone: '+91 98765 43210',
   });
@@ -369,7 +367,7 @@ export default function AdminPage() {
       const order = e.detail;
       if (order) {
         setOrders((prev) => [order, ...prev.filter((o) => o._id !== order._id)]);
-        showNotification(`ðŸ›ï¸ New Order #${order._id?.slice(-6)?.toUpperCase()} received live via WebSocket!`);
+        showNotification(`New Order #${order._id?.slice(-6)?.toUpperCase()} received live via WebSocket!`);
       }
     };
 
@@ -391,7 +389,7 @@ export default function AdminPage() {
       const inq = e.detail;
       if (inq) {
         setInquiries((prev) => [inq, ...prev.filter((item) => item._id !== inq._id)]);
-        showNotification(`ðŸ’¬ New Saree Inquiry from ${inq.name}!`);
+        showNotification(`New Saree Inquiry from ${inq.name}!`);
       }
     };
 
@@ -424,7 +422,7 @@ export default function AdminPage() {
           })
         );
         if (payload.message.senderRole !== 'admin') {
-          showNotification(`ðŸ’¬ New message from ${payload.message.senderName}: "${payload.message.text.slice(0, 45)}..."`);
+          showNotification(`New message from ${payload.message.senderName}: "${payload.message.text.slice(0, 45)}..."`);
         }
       }
     };
@@ -432,7 +430,7 @@ export default function AdminPage() {
     const handleRealtimeNotification = (e: any) => {
       const notif = e.detail;
       if (notif) {
-        showNotification(`ðŸ”” ${notif.title || 'New Atelier Notification'}`);
+        showNotification(`${notif.title || 'New Atelier Notification'}`);
       }
     };
 
@@ -776,18 +774,23 @@ export default function AdminPage() {
   };
 
   // Save product (Create or Edit in Full-Page Studio)
+  const [productFormError, setProductFormError] = useState<string | null>(null);
   const handleSaveProduct = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    setProductFormError(null);
     setProductTouched({ name: true, price: true, fabric: true, color: true, detail: true, category: true, image: true });
 
     if (!isProductFormValid) {
-      if (!productNameVal.valid) { showNotification(`Validation: ${productNameVal.error}`); return; }
-      if (!productPriceVal.valid) { showNotification(`Validation: ${productPriceVal.error}`); return; }
-      if (!productCatVal.valid) { showNotification(`Validation: ${productCatVal.error}`); return; }
-      if (!productFabricVal.valid) { showNotification(`Validation: ${productFabricVal.error}`); return; }
-      if (!productColorVal.valid) { showNotification(`Validation: ${productColorVal.error}`); return; }
-      if (!productDetailVal.valid) { showNotification(`Validation: ${productDetailVal.error}`); return; }
-      if (!productFormData.image) { showNotification('Validation: Please upload or select a cover image for this saree.'); return; }
+      let msg = 'Please complete all required saree fields.';
+      if (!productNameVal.valid) msg = `Validation: ${productNameVal.error}`;
+      else if (!productPriceVal.valid) msg = `Validation: ${productPriceVal.error}`;
+      else if (!productCatVal.valid) msg = `Validation: ${productCatVal.error}`;
+      else if (!productFabricVal.valid) msg = `Validation: ${productFabricVal.error}`;
+      else if (!productColorVal.valid) msg = `Validation: ${productColorVal.error}`;
+      else if (!productDetailVal.valid) msg = `Validation: ${productDetailVal.error}`;
+      else if (!productFormData.image) msg = 'Validation: Please upload or select a cover image for this saree.';
+      setProductFormError(msg);
+      showNotification(msg);
       return;
     }
 
@@ -821,9 +824,13 @@ export default function AdminPage() {
       setIsCreatingNewCategory(false);
       setNewCategoryName('');
       setNewRelatedImageUrl('');
+      queryClient.invalidateQueries({ queryKey: ['featuredProducts'] });
+      queryClient.invalidateQueries({ queryKey: ['products'] });
       fetchAllData();
     } catch (err: any) {
-      showNotification(`Error: ${err.message}`);
+      const msg = `Error: ${err.message}`;
+      setProductFormError(msg);
+      showNotification(msg);
     } finally {
       setSavingProduct(false);
     }
@@ -1130,21 +1137,21 @@ export default function AdminPage() {
     }
 
     try {
-      await api.siteConfig.update(siteConfig);
-      showNotification('Branding & Site Configuration saved in database!');
+      const res = await api.siteConfig.update(siteConfig);
+      if (res?.data) {
+        setSiteConfig(res.data);
+      }
+      queryClient.invalidateQueries({ queryKey: ['siteConfig'] });
+      showNotification('✨ Branding & Site Configuration saved to Cloudinary & MongoDB!');
     } catch (err: any) {
       showNotification(`Error: ${err.message}`);
     }
   };
 
-  const [localAdminUser, setLocalAdminUser] = useState<any>(() => {
-    if (typeof window !== 'undefined') {
-      return api.auth.getCurrentUser();
-    }
-    return null;
-  });
+  const [localAdminUser, setLocalAdminUser] = useState<any>(null);
 
   useEffect(() => {
+    setLocalAdminUser(api.auth.getCurrentUser());
     const handleAuthSync = () => {
       if (typeof window !== 'undefined') {
         setLocalAdminUser(api.auth.getCurrentUser());
@@ -1160,7 +1167,7 @@ export default function AdminPage() {
   const [adminLoggingIn, setAdminLoggingIn] = useState(false);
   const [adminLoginError, setAdminLoginError] = useState<string | null>(null);
 
-  const activeUser = localAdminUser || user || (typeof window !== 'undefined' ? api.auth.getCurrentUser() : null);
+  const activeUser = mounted ? (localAdminUser || user || api.auth.getCurrentUser()) : null;
   const isAdmin = activeUser?.role === 'admin';
 
   const handleDirectAdminLogin = async (e?: React.FormEvent, customEmail?: string, customPass?: string) => {
@@ -1349,6 +1356,27 @@ export default function AdminPage() {
       inq.message?.toLowerCase().includes(q)
     );
   });
+
+  if (!mounted) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '2rem 1rem',
+          background: 'linear-gradient(180deg, #061821 0%, #0b222f 50%, #061821 100%)',
+          fontFamily: 'Manrope, sans-serif',
+          color: '#d4af37',
+          fontWeight: 600,
+          fontSize: '0.95rem',
+        }}
+      >
+        Loading Executive Admin Suite...
+      </div>
+    );
+  }
 
   // Dedicated Executive Admin Portal Sign-In View (When signed out or unauthenticated)
   if (!isAdmin) {
@@ -4074,7 +4102,7 @@ export default function AdminPage() {
                                     </div>
                                     <div>
                                       <span style={{ color: '#8c9ea7', fontSize: '0.72rem', display: 'block' }}>Quantity</span>
-                                      <span style={{ fontWeight: 700, color: '#092330' }}>Ã— {item.qty}</span>
+                                      <span style={{ fontWeight: 700, color: '#092330' }}>× {item.qty}</span>
                                     </div>
                                     <div>
                                       <span style={{ color: '#8c9ea7', fontSize: '0.72rem', display: 'block' }}>Subtotal</span>
@@ -4283,7 +4311,7 @@ export default function AdminPage() {
                             </span>
                             {(selectedBookingOrder.paymentProofUrl || selectedBookingOrder.paymentResult?.screenshotUrl) ? (
                               <span style={{ fontSize: '0.62rem', background: '#ecfdf5', color: '#047857', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', border: '1px solid #a7f3d0' }}>
-                                ðŸ“¸ Proof Attached
+                                Proof Attached
                               </span>
                             ) : (
                               <span style={{ fontSize: '0.62rem', background: '#f1f5f9', color: '#64748b', fontWeight: 600, padding: '2px 6px', borderRadius: '4px' }}>
@@ -4818,7 +4846,7 @@ export default function AdminPage() {
                                 )}
                                 {(order.paymentProofUrl || order.paymentResult?.screenshotUrl) && (
                                   <span style={{ fontSize: '0.6rem', color: '#047857', fontWeight: 700, background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '0.08rem 0.35rem', borderRadius: '4px' }}>
-                                    ðŸ“¸ Proof
+                                    Proof
                                   </span>
                                 )}
                               </div>
@@ -5019,7 +5047,7 @@ export default function AdminPage() {
                                   )}
                                   {(order.paymentProofUrl || order.paymentResult?.screenshotUrl) && (
                                     <span style={{ fontSize: '0.7rem', color: '#047857', fontWeight: 700, background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '0.1rem 0.5rem', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                      ðŸ“¸ Proof Attached
+                                      Proof Attached
                                     </span>
                                   )}
                                   <span style={{ fontSize: '0.75rem', color: '#688c99', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -5044,7 +5072,7 @@ export default function AdminPage() {
                                   )}
                                   {(order.customerPhone || order.shippingAddress?.phone) && (
                                     <span style={{ fontWeight: 400, color: '#688c99', marginLeft: '0.5rem', fontSize: '0.78rem' }}>
-                                      · ðŸ“ž {order.customerPhone || order.shippingAddress?.phone}
+                                      · {order.customerPhone || order.shippingAddress?.phone}
                                     </span>
                                   )}
                                 </div>
@@ -5544,6 +5572,23 @@ export default function AdminPage() {
                       }}
                     />
                   </div>
+
+                  {productFormError && (
+                    <div
+                      role="alert"
+                      style={{
+                        background: '#fef2f2',
+                        border: '1px solid #fecaca',
+                        borderRadius: '8px',
+                        padding: '0.6rem 0.75rem',
+                        color: '#b91c1c',
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {productFormError}
+                    </div>
+                  )}
 
                   {/* Bottom Save Action Button */}
                   <button
@@ -7173,7 +7218,7 @@ export default function AdminPage() {
                                 Uploading Cover to Cloudinary...
                               </>
                             ) : (
-                              <>ðŸ“ Choose Primary Cover Photo & Upload</>
+                              <>Choose Primary Cover Photo & Upload</>
                             )}
                           </button>
 
@@ -8379,7 +8424,7 @@ export default function AdminPage() {
                                   border: c.role === 'admin' ? '1px solid rgba(212, 175, 55, 0.4)' : 'none',
                                 }}
                               >
-                                {c.role === 'admin' ? 'ðŸ‘‘ Admin' : 'Customer'}
+                                {c.role === 'admin' ? 'Admin' : 'Customer'}
                               </span>
                             </td>
                             <td style={{ padding: '0.85rem 1rem', color: '#527482' }}>
@@ -10102,7 +10147,7 @@ export default function AdminPage() {
                                         gap: '0.35rem',
                                       }}
                                     >
-                                      <span>{isAdmin ? 'ðŸ‘‘ You (Bamas Admin)' : inq.name}</span>
+                                      <span>{isAdmin ? 'You (Bamas Admin)' : inq.name}</span>
                                       <span style={{ fontSize: '0.65rem', color: '#94a3b8', fontWeight: 400 }}>
                                         {msg.createdAt
                                           ? new Date(msg.createdAt).toLocaleTimeString([], {
@@ -10428,17 +10473,31 @@ export default function AdminPage() {
                             id="hero-banner-picker"
                             accept="image/*"
                             style={{ display: 'none' }}
-                            onChange={(e) => {
+                            onChange={async (e) => {
                               const file = e.target.files?.[0];
-                              if (file) {
+                              if (!file) return;
+                              try {
+                                showNotification('Uploading hero banner to Cloudinary...');
+                                const res = await api.upload.uploadImage(file, 'bamascollections/branding');
+                                if (res.data?.url) {
+                                  setSiteConfig((prev: any) => ({
+                                    ...prev,
+                                    heroBannerUrl: res.data.url,
+                                  }));
+                                  showNotification('✨ Hero banner uploaded to Cloudinary!');
+                                }
+                              } catch {
                                 const reader = new FileReader();
                                 reader.onload = () => {
-                                  setSiteConfig({
-                                    ...siteConfig,
+                                  setSiteConfig((prev: any) => ({
+                                    ...prev,
                                     heroBannerUrl: reader.result as string,
-                                  });
+                                  }));
+                                  showNotification('Hero banner loaded. Will upload to Cloudinary on save.');
                                 };
                                 reader.readAsDataURL(file);
+                              } finally {
+                                e.target.value = '';
                               }
                             }}
                           />
@@ -10456,7 +10515,7 @@ export default function AdminPage() {
                               cursor: 'pointer',
                             }}
                           >
-                            ðŸ“ Upload Banner
+                            Upload Banner
                           </button>
                         </div>
                         <input
@@ -10517,17 +10576,31 @@ export default function AdminPage() {
                             id="logo-image-picker"
                             accept="image/*"
                             style={{ display: 'none' }}
-                            onChange={(e) => {
+                            onChange={async (e) => {
                               const file = e.target.files?.[0];
-                              if (file) {
+                              if (!file) return;
+                              try {
+                                showNotification('Uploading brand logo to Cloudinary...');
+                                const res = await api.upload.uploadImage(file, 'bamascollections/branding');
+                                if (res.data?.url) {
+                                  setSiteConfig((prev: any) => ({
+                                    ...prev,
+                                    logoUrl: res.data.url,
+                                  }));
+                                  showNotification('✨ Brand logo uploaded to Cloudinary!');
+                                }
+                              } catch {
                                 const reader = new FileReader();
                                 reader.onload = () => {
-                                  setSiteConfig({
-                                    ...siteConfig,
+                                  setSiteConfig((prev: any) => ({
+                                    ...prev,
                                     logoUrl: reader.result as string,
-                                  });
+                                  }));
+                                  showNotification('Brand logo loaded. Will upload to Cloudinary on save.');
                                 };
                                 reader.readAsDataURL(file);
+                              } finally {
+                                e.target.value = '';
                               }
                             }}
                           />
@@ -10545,7 +10618,7 @@ export default function AdminPage() {
                               cursor: 'pointer',
                             }}
                           >
-                            ðŸ“ Upload Logo
+                            Upload Logo
                           </button>
                         </div>
                         <input

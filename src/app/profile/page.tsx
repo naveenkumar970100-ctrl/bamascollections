@@ -63,6 +63,8 @@ export default function ProfilePage() {
   }, []);
 
   const user = mounted ? (contextUser || localUser) : null;
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   // State
   const [cartCount, setCartCount] = useState(() =>
@@ -253,7 +255,7 @@ export default function ProfilePage() {
                     textTransform: 'uppercase',
                   }}
                 >
-                  ðŸ‘‘ {isAdmin ? 'ADMINISTRATOR' : 'BAMAS ROYAL PATRON'}
+                  {isAdmin ? 'ADMINISTRATOR' : 'BAMAS ROYAL PATRON'}
                 </span>
               </div>
 
@@ -307,7 +309,7 @@ export default function ProfilePage() {
                   </p>
                   {user.phone && (
                     <p style={{ margin: '2px 0 0', fontSize: '0.74rem', color: '#d4af37' }}>
-                      ðŸ“± {user.phone}
+                      {user.phone}
                     </p>
                   )}
                 </div>

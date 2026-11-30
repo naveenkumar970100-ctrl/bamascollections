@@ -2,6 +2,9 @@ import { NextRequest } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import SiteConfig from '@/models/SiteConfig';
 import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
+import { ensureCloudinaryUrl } from '@/lib/cloudinary';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
@@ -25,6 +28,13 @@ export async function PUT(req: NextRequest) {
     }
 
     const body = await req.json();
+    if (body.logoUrl) {
+      body.logoUrl = await ensureCloudinaryUrl(body.logoUrl, 'bamascollections/branding');
+    }
+    if (body.heroBannerUrl) {
+      body.heroBannerUrl = await ensureCloudinaryUrl(body.heroBannerUrl, 'bamascollections/branding');
+    }
+
     let config = await SiteConfig.findOne();
     if (!config) {
       config = await SiteConfig.create(body);

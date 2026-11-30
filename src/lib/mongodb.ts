@@ -11,10 +11,7 @@ try {
   // Ignore in restricted environments
 }
 
-const MONGO_URI =
-  process.env.MONGO_URI ||
-  process.env.MONGODB_URI ||
-  'mongodb+srv://Bama123:Bama123@bamascollenctions.uefgz3u.mongodb.net/bamascollections?retryWrites=true&w=majority';
+const MONGO_URI = process.env.MONGO_URI || process.env.MONGODB_URI || '';
 
 if (!MONGO_URI) {
   throw new Error('Please define the MONGO_URI environment variable in .env or Vercel Settings');
@@ -102,7 +99,8 @@ export async function connectDB() {
   if (!cached.promise) {
     const opts: mongoose.ConnectOptions = {
       bufferCommands: false,
-      serverSelectionTimeoutMS: 10000,
+      serverSelectionTimeoutMS: 4000,
+      connectTimeoutMS: 4000,
       family: 4,
     };
 

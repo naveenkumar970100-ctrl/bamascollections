@@ -1,6 +1,7 @@
 'use client';
 import { Link } from '@/lib/router-shim';
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Mail,
   Phone,
@@ -30,6 +31,18 @@ const toSrc = (img: any): string => (typeof img === 'string' ? img : img?.src ||
 
 export default function ContactPage() {
   const { user } = useCustomer();
+
+  const { data: configResp } = useQuery({
+    queryKey: ['siteConfig'],
+    queryFn: () => api.siteConfig.get(),
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    retry: 1,
+  });
+
+  const supportEmail = configResp?.data?.contactEmail || 'support@bamascollections.com';
+  const supportPhone = configResp?.data?.contactPhone || '+91 98765 43210';
 
   const [formData, setFormData] = useState({
     name: user?.name || '',
@@ -251,7 +264,7 @@ export default function ContactPage() {
               </p>
             </div>
             <a
-              href="mailto:support@bamascollections.com"
+              href={`mailto:${supportEmail}`}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -268,7 +281,7 @@ export default function ContactPage() {
                 boxShadow: '0 4px 14px rgba(9, 35, 48, 0.2)',
               }}
             >
-              <Mail size={16} /> support@bamascollections.com <ArrowUpRight size={15} />
+              <Mail size={16} /> {supportEmail} <ArrowUpRight size={15} />
             </a>
           </div>
 
@@ -936,12 +949,15 @@ export default function ContactPage() {
                 <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--gold)', display: 'block' }}>
                   Need Direct Support?
                 </span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--foreground)', wordBreak: 'break-word' }}>
-                  Email: support@bamascollections.com
+                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--foreground)', wordBreak: 'break-word', display: 'block' }}>
+                  Email: {supportEmail}
+                </span>
+                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--muted-foreground)', display: 'block', marginTop: '2px' }}>
+                  Phone: {supportPhone}
                 </span>
               </div>
               <a
-                href="mailto:support@bamascollections.com"
+                href={`mailto:${supportEmail}`}
                 style={{
                   background: 'var(--primary)',
                   color: '#ffffff',

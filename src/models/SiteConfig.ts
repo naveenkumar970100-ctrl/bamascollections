@@ -12,11 +12,11 @@ const siteConfigSchema = new mongoose.Schema(
     },
     logoUrl: {
       type: String,
-      default: 'https://res.cloudinary.com/ddgjubbbx/image/upload/v1/bamascollections/branding/bamas-logo.jpg',
+      default: 'https://res.cloudinary.com/teidw99h/image/upload/bamascollections/branding/bamas-logo.jpg',
     },
     heroBannerUrl: {
       type: String,
-      default: 'https://res.cloudinary.com/ddgjubbbx/image/upload/v1/bamascollections/products/saree-hero.jpg',
+      default: 'https://res.cloudinary.com/teidw99h/image/upload/bamascollections/products/saree-hero.jpg',
     },
     heroHeading: {
       type: String,

@@ -78,11 +78,14 @@ export function SiteHeader() {
   const { data: configResp } = useQuery({
     queryKey: ['siteConfig'],
     queryFn: () => api.siteConfig.get(),
-    staleTime: 1000 * 60 * 10,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
     retry: 1,
   });
 
   const logoSrc = configResp?.data?.logoUrl || bamasLogo;
+  const brandName = configResp?.data?.brandName || 'Bamas Collection';
 
   async function signOut() {
     api.auth.logout();
@@ -207,7 +210,9 @@ export function SiteFooter() {
   const { data: configResp } = useQuery({
     queryKey: ['siteConfig'],
     queryFn: () => api.siteConfig.get(),
-    staleTime: 1000 * 60 * 10,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
     retry: 1,
   });
 
@@ -217,6 +222,9 @@ export function SiteFooter() {
 
   const logoSrc = configResp?.data?.logoUrl || bamasLogo;
   const brandName = configResp?.data?.brandName || 'Bamas Collection';
+  const contactEmail = configResp?.data?.contactEmail || 'support@bamascollections.com';
+  const contactPhone = configResp?.data?.contactPhone || '+91 98765 43210';
+  const tagline = configResp?.data?.tagline || 'Timeless Sarees. Modern You.';
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -258,11 +266,11 @@ export function SiteFooter() {
           <div className="footer-contact-info">
             <div className="footer-contact-row">
               <Mail size={15} className="footer-contact-icon" />
-              <span>concierge@bamascollections.com</span>
+              <span>{contactEmail}</span>
             </div>
             <div className="footer-contact-row">
               <Phone size={15} className="footer-contact-icon" />
-              <span>+91 98765 43210</span>
+              <span>{contactPhone}</span>
             </div>
           </div>
         </div>
@@ -347,7 +355,7 @@ export function SiteFooter() {
           )}
 
           <a
-            href="mailto:support@bamascollections.com"
+            href={`mailto:${contactEmail}`}
             className="footer-support-btn"
             style={{
               background: 'linear-gradient(135deg, #092330 0%, #163e52 100%)',

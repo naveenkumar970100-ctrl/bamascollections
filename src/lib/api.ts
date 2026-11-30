@@ -35,6 +35,7 @@ export async function apiRequest<T = any>(
   const url = `${baseUrl}${cleanEndpoint}`;
 
   const response = await fetch(url, {
+    cache: 'no-store',
     ...options,
     headers,
   });
@@ -189,21 +190,21 @@ export const api = {
     },
 
     async createProduct(productData: any) {
-      return apiRequest('/admin/products', {
+      return apiRequest('/products', {
         method: 'POST',
         body: JSON.stringify(productData),
       });
     },
 
     async updateProduct(id: string, productData: any) {
-      return apiRequest(`/admin/products/${id}`, {
+      return apiRequest(`/products/${id}`, {
         method: 'PUT',
         body: JSON.stringify(productData),
       });
     },
 
     async deleteProduct(id: string) {
-      return apiRequest(`/admin/products/${id}`, { method: 'DELETE' });
+      return apiRequest(`/products/${id}`, { method: 'DELETE' });
     },
 
     async getInquiries() {
