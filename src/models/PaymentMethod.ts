@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import mongoose, { type Model } from 'mongoose';
 
 const paymentMethodSchema = new mongoose.Schema(
   {
@@ -64,6 +64,7 @@ paymentMethodSchema.pre('save', async function (next) {
   next();
 });
 
-export const PaymentMethod = mongoose.models.PaymentMethod || mongoose.model('PaymentMethod', paymentMethodSchema);
+export const PaymentMethod: Model<any> =
+  (mongoose.models.PaymentMethod as Model<any>) || mongoose.model<any>('PaymentMethod', paymentMethodSchema);
 
 export default PaymentMethod;

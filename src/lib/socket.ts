@@ -199,7 +199,8 @@ export function refreshSocketAuth() {
   const token = localStorage.getItem('bamas_token');
   if (socket) {
     socket.auth = { token: token || '' };
-    socket.disconnect().connect();
+    if (typeof socket.disconnect === 'function') socket.disconnect();
+    if (typeof socket.connect === 'function') socket.connect();
   } else {
     getSocket();
   }

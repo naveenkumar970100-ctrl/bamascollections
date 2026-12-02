@@ -210,21 +210,6 @@ export function SareeDetailFullPage({ saree, onBack }: SareeDetailFullPageProps)
       alert('This saree is currently Out of Stock (Cost ₹0 or 0 count available) and cannot be booked directly. You can add it to your bag or consult with our stylist via support email.');
       return;
     }
-    const currentUser = user || (typeof window !== 'undefined' ? api.auth.getCurrentUser() : null);
-    if (!currentUser) {
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem(
-          'bamas_pending_booking',
-          JSON.stringify({
-            saree: currentSaree,
-            quantity,
-            origin: window.location.pathname,
-          })
-        );
-        window.location.href = '/login';
-      }
-      return;
-    }
     setCheckoutOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }

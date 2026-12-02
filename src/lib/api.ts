@@ -189,21 +189,21 @@ export const api = {
     },
 
     async createProduct(productData: any) {
-      return apiRequest('/admin/products', {
+      return apiRequest('/products', {
         method: 'POST',
         body: JSON.stringify(productData),
       });
     },
 
     async updateProduct(id: string, productData: any) {
-      return apiRequest(`/admin/products/${id}`, {
+      return apiRequest(`/products/${id}`, {
         method: 'PUT',
         body: JSON.stringify(productData),
       });
     },
 
     async deleteProduct(id: string) {
-      return apiRequest(`/admin/products/${id}`, { method: 'DELETE' });
+      return apiRequest(`/products/${id}`, { method: 'DELETE' });
     },
 
     async getInquiries() {
@@ -222,9 +222,9 @@ export const api = {
     },
 
     async sendInquiryMessage(id: string, payload: { text: string; senderName?: string }) {
-      return apiRequest(`/inquiries/${id}/messages`, {
-        method: 'POST',
-        body: JSON.stringify({ ...payload, senderRole: 'admin' }),
+      return apiRequest(`/admin/inquiries/${id}/status`, {
+        method: 'PUT',
+        body: JSON.stringify({ replyText: payload.text }),
       });
     },
 

@@ -57,7 +57,8 @@ export function SiteHeader() {
   const { data: configResp } = useQuery({
     queryKey: ['siteConfig'],
     queryFn: () => api.siteConfig.get(),
-    staleTime: 1000 * 60 * 10,
+    staleTime: 1000 * 15,
+    refetchOnWindowFocus: true,
     retry: 1,
   });
 
@@ -184,7 +185,8 @@ export function SiteFooter() {
   const { data: configResp } = useQuery({
     queryKey: ['siteConfig'],
     queryFn: () => api.siteConfig.get(),
-    staleTime: 1000 * 60 * 10,
+    staleTime: 1000 * 15,
+    refetchOnWindowFocus: true,
     retry: 1,
   });
 

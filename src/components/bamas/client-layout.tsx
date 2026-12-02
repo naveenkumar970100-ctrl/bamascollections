@@ -11,7 +11,6 @@ export function ClientLayout({ children }: { children: ReactNode }) {
   const { user } = useCustomer();
 
   const isAdminRoute = pathname?.startsWith('/admin');
-  const isAdminUser = user?.role === 'admin';
   const isAuthRoute =
     !user &&
     (pathname === '/login' ||
@@ -21,12 +20,12 @@ export function ClientLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
-      {!isAdminRoute && !isAdminUser && <SiteHeader />}
-      <div className={!isAdminRoute && !isAdminUser ? 'flex-1 customer-main-content' : 'flex-1'}>
+      {!isAdminRoute && <SiteHeader />}
+      <div className={!isAdminRoute ? 'flex-1 customer-main-content' : 'flex-1'}>
         {children}
       </div>
-      {!isAdminRoute && !isAdminUser && <MobileBottomBar />}
-      {!isAdminRoute && !isAdminUser && !isAuthRoute && !isProfileRoute && <SiteFooter />}
+      {!isAdminRoute && <MobileBottomBar />}
+      {!isAdminRoute && !isAuthRoute && !isProfileRoute && <SiteFooter />}
     </div>
   );
 }

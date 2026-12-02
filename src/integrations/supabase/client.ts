@@ -50,11 +50,11 @@ function createSupabaseClient() {
   // Use import.meta.env for client-side (Vite build-time replacement)
   // Fall back to process.env for SSR (server-side rendering)
   const SUPABASE_URL =
-    import.meta.env['VITE_SUPABASE_URL'] ||
+    (import.meta as any).env?.['VITE_SUPABASE_URL'] ||
     process.env['SUPABASE_URL'] ||
     'https://c--e4f1a6cc-9c7e-40c2-ba6b-1e7f0c3b1e2e-prod.lovable.cloud';
   const SUPABASE_PUBLISHABLE_KEY =
-    import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'] ||
+    (import.meta as any).env?.['VITE_SUPABASE_PUBLISHABLE_KEY'] ||
     process.env['SUPABASE_PUBLISHABLE_KEY'] ||
     'sb_publishable_2L4tEfeWHjZUaysSrRu3Jw_qhPJExyo';
 

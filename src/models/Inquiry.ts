@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import mongoose, { type Model } from 'mongoose';
 
 const messageSubSchema = new mongoose.Schema(
   {
@@ -79,6 +79,7 @@ const inquirySchema = new mongoose.Schema(
 inquirySchema.index({ email: 1, createdAt: -1 });
 inquirySchema.index({ user: 1, createdAt: -1 });
 
-export const Inquiry = mongoose.models.Inquiry || mongoose.model('Inquiry', inquirySchema);
+export const Inquiry: Model<any> =
+  (mongoose.models.Inquiry as Model<any>) || mongoose.model<any>('Inquiry', inquirySchema);
 
 export default Inquiry;

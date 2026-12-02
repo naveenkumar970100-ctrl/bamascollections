@@ -38,7 +38,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const body = await req.json();
 
-    const product = await Product.findByIdAndUpdate(id, body, {
+    const filter = mongoose.Types.ObjectId.isValid(id)
+      ? { _id: id }
+      : { slug: id.toLowerCase() };
+
+    const product = await Product.findOneAndUpdate(filter, body, {
       new: true,
       runValidators: true,
     });
@@ -65,7 +69,10 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     }
 
     const { id } = await params;
-    const product = await Product.findByIdAndDelete(id);
+    const filter = mongoose.Types.ObjectId.isValid(id)
+      ? { _id: id }
+      : { slug: id.toLowerCase() };
+    const product = await Product.findOneAndDelete(filter);
 
     if (!product) {
       return errorResponse('Product not found', 404);

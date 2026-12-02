@@ -31,13 +31,22 @@ export async function GET(req: NextRequest) {
     else if (sort === 'price-desc') sortOptions = { price: -1 };
     else if (sort === 'name-asc') sortOptions = { name: 1 };
 
-    const products = await Product.find(query).sort(sortOptions);
+    const products = await Product.find(query).sort(sortOptions).lean();
 
-    return jsonResponse({
-      data: products,
-      count: products.length,
-      message: `Found ${products.length} product(s)`,
-    });
+    return Response.json(
+      {
+        success: true,
+        data: products,
+        count: products.length,
+        message: `Found ${products.length} product(s)`,
+      },
+      {
+        status: 200,
+        headers: {
+          'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60',
+        },
+      }
+    );
   } catch (error: any) {
     return errorResponse(error.message, 500);
   }

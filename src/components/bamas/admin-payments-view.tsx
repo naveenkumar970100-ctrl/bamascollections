@@ -42,6 +42,8 @@ export interface PaymentItem {
   customerEmail: string;
   customerPhone: string;
   verifiedByAdmin?: boolean;
+  paymentProofUrl?: string;
+  screenshotUrl?: string;
   notes?: string;
   paidAt: string;
   createdAt: string;

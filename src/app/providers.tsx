@@ -87,6 +87,28 @@ export function Providers({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refreshUser();
+
+    const handleAuthChanged = () => {
+      if (typeof window === 'undefined') return;
+      const token = localStorage.getItem('bamas_token');
+      const stored = localStorage.getItem('bamas_user');
+      if (!token || !stored) {
+        setUser(null);
+        setReady(true);
+        return;
+      }
+      try {
+        setUser(JSON.parse(stored));
+      } catch {}
+      refreshUser();
+    };
+
+    window.addEventListener('bamas_auth_changed', handleAuthChanged);
+    window.addEventListener('storage', handleAuthChanged);
+    return () => {
+      window.removeEventListener('bamas_auth_changed', handleAuthChanged);
+      window.removeEventListener('storage', handleAuthChanged);
+    };
   }, []);
 
   return (

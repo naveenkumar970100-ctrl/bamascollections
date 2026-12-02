@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import mongoose, { type Model } from 'mongoose';
 
 const reviewSchema = new mongoose.Schema(
   {
@@ -190,6 +190,7 @@ productSchema.pre('save', function (next) {
   next();
 });
 
-export const Product = mongoose.models.Product || mongoose.model('Product', productSchema);
+export const Product: Model<any> =
+  (mongoose.models.Product as Model<any>) || mongoose.model<any>('Product', productSchema);
 
 export default Product;

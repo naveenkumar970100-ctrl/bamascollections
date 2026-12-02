@@ -6,11 +6,19 @@ import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
 export async function GET() {
   try {
     await connectDB();
-    let config = await SiteConfig.findOne();
+    let config = await SiteConfig.findOne().lean();
     if (!config) {
-      config = await SiteConfig.create({});
+      config = (await SiteConfig.create({})).toObject();
     }
-    return jsonResponse({ data: config });
+    return Response.json(
+      { success: true, data: config },
+      {
+        status: 200,
+        headers: {
+          'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60',
+        },
+      }
+    );
   } catch (error: any) {
     return errorResponse(error.message, 500);
   }

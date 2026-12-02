@@ -50,7 +50,8 @@ export default function Home() {
   const { data: configResp } = useQuery({
     queryKey: ['siteConfig'],
     queryFn: () => api.siteConfig.get(),
-    staleTime: 1000 * 60 * 10,
+    staleTime: 1000 * 15,
+    refetchOnWindowFocus: true,
     retry: 1,
   });
 
@@ -67,8 +68,10 @@ export default function Home() {
   const [activeCategory, setActiveCategory] = useState('All');
   const [selectedSaree, setSelectedSaree] = useState<any | null>(null);
   const [checkoutSaree, setCheckoutSaree] = useState<any | null>(null);
+  const [checkoutQuantity, setCheckoutQuantity] = useState<number>(1);
+  const [checkoutDeliveryDetails, setCheckoutDeliveryDetails] = useState<any | null>(null);
 
-  // Resume saree booking checkout if patron logged in from /login
+  // Resume saree booking checkout if patron logged in or registered from /login or /register
   useEffect(() => {
     try {
       const autoCheckoutStr = sessionStorage.getItem('bamas_auto_checkout_saree');
@@ -77,6 +80,8 @@ export default function Home() {
         sessionStorage.removeItem('bamas_auto_checkout_saree');
         if (autoCheckout.saree) {
           setCheckoutSaree(autoCheckout.saree);
+          setCheckoutQuantity(autoCheckout.quantity || 1);
+          setCheckoutDeliveryDetails(autoCheckout.deliveryDetails || null);
           window.scrollTo({ top: 0, behavior: 'smooth' });
           return;
         }
@@ -89,19 +94,19 @@ export default function Home() {
     productsResp?.data && productsResp.data.length > 0 ? productsResp.data : collection;
 
   // Dynamically derive clean categories from live products
-  const homeCategories = [
+  const homeCategories: string[] = [
     'All',
     'Silk',
     'Bridal',
     'Festive',
     'Everyday',
     ...Array.from(
-      new Set(
+      new Set<string>(
         rawProducts
-          .map((p: any) => (p.category ? p.category.trim() : ''))
+          .map((p: any) => (p.category ? String(p.category).trim() : ''))
           .filter(
             (c: string) =>
-              c &&
+              Boolean(c) &&
               c.toLowerCase() !== 'all' &&
               c.toLowerCase() !== 'test' &&
               !['Silk', 'Bridal', 'Festive', 'Everyday'].some(
@@ -172,9 +177,12 @@ export default function Home() {
       <main>
         <BookingCheckout
           saree={checkoutSaree}
-          quantity={1}
+          quantity={checkoutQuantity}
+          initialDeliveryDetails={checkoutDeliveryDetails}
           onBack={() => {
             setCheckoutSaree(null);
+            setCheckoutQuantity(1);
+            setCheckoutDeliveryDetails(null);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         />
@@ -316,22 +324,9 @@ export default function Home() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onBuyNow={(piece) => {
-              const currentUser = typeof window !== 'undefined' ? api.auth.getCurrentUser() : null;
-              if (!currentUser) {
-                if (typeof window !== 'undefined') {
-                  sessionStorage.setItem(
-                    'bamas_pending_booking',
-                    JSON.stringify({
-                      saree: piece,
-                      quantity: 1,
-                      origin: '/',
-                    })
-                  );
-                  window.location.href = '/login';
-                }
-                return;
-              }
               setCheckoutSaree(piece);
+              setCheckoutQuantity(1);
+              setCheckoutDeliveryDetails(null);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />

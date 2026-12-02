@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
       return errorResponse('Not authorized', 401);
     }
 
-    const orders = await Order.find({ user: user._id }).sort({ createdAt: -1 });
+    const orders = await Order.find({ user: user._id }).sort({ createdAt: -1 }).lean();
 
     return jsonResponse({
       data: orders,

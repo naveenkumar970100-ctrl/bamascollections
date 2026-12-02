@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import mongoose, { type Model } from 'mongoose';
 
 const siteConfigSchema = new mongoose.Schema(
   {
@@ -40,6 +40,7 @@ const siteConfigSchema = new mongoose.Schema(
   }
 );
 
-export const SiteConfig = mongoose.models.SiteConfig || mongoose.model('SiteConfig', siteConfigSchema);
+export const SiteConfig: Model<any> =
+  (mongoose.models.SiteConfig as Model<any>) || mongoose.model<any>('SiteConfig', siteConfigSchema);
 
 export default SiteConfig;

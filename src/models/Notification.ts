@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import mongoose, { type Model } from 'mongoose';
 
 const notificationSchema = new mongoose.Schema(
   {
@@ -68,6 +68,7 @@ const notificationSchema = new mongoose.Schema(
 
 notificationSchema.index({ recipientRole: 1, recipient: 1, createdAt: -1 });
 
-export const Notification = mongoose.models.Notification || mongoose.model('Notification', notificationSchema);
+export const Notification: Model<any> =
+  (mongoose.models.Notification as Model<any>) || mongoose.model<any>('Notification', notificationSchema);
 
 export default Notification;

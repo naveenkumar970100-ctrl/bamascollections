@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
       query.status = status;
     }
 
-    const orders = await Order.find(query).sort({ createdAt: -1 });
+    const orders = await Order.find(query).sort({ createdAt: -1 }).lean();
 
     return jsonResponse({
       data: orders,

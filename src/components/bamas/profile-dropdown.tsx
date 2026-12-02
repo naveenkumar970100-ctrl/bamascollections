@@ -96,7 +96,7 @@ export function ProfileDropdown() {
   // Navigate to full account page
   const goToFullPage = () => {
     setOpen(false);
-    navigate({ to: user ? '/profile' : '/login' });
+    navigate({ to: user ? (user.role === 'admin' ? '/admin' : '/profile') : '/login' });
   };
 
   // Sign out

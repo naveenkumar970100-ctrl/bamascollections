@@ -13,7 +13,7 @@ export async function GET() {
     }
 
     if (!method) {
-      const config = await SiteConfig.findOne().lean();
+      const config = await SiteConfig.findOne().lean<any>();
       const upiId = config?.upiId || 'bamascollections@okhdfcbank';
       const payeeName = config?.payeeName || 'Bamas Collections Atelier';
       const qrCodeUrl = config?.qrCodeUrl || '';

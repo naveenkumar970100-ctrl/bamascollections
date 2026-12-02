@@ -97,7 +97,7 @@ export function AuthForm({
   mode: 'login' | 'register' | 'reset';
   inProfileCard?: boolean;
 }) {
-  const { user, ready } = useCustomer();
+  const { user, ready, logout } = useCustomer();
   const navigate = useNavigate();
 
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset'>(mode);
@@ -147,9 +147,9 @@ export function AuthForm({
           const pending = JSON.parse(pendingBookingStr);
           sessionStorage.removeItem('bamas_pending_booking');
           sessionStorage.setItem('bamas_auto_checkout_saree', JSON.stringify(pending));
-          setMessage('Signed in successfully! Returning to complete your saree booking...');
+          setMessage('Account verified! Redirecting back to your payment page...');
           setTimeout(() => {
-            window.location.href = pending.origin || '/products';
+            window.location.href = pending.origin || '/';
           }, 500);
           return;
         } catch {}
@@ -358,15 +358,24 @@ export function AuthForm({
 
   async function handleSignOut() {
     api.auth.logout();
+    logout?.();
+    setMessage('');
+    setError('');
     try {
       await supabase.auth.signOut();
     } catch {}
     window.dispatchEvent(new Event('bamas_auth_changed'));
-    navigate({ to: '/login' });
+    navigate({ to: '/login', replace: true });
   }
 
   const account = Boolean(user) && authMode !== 'reset';
   const isAdmin = user?.role === 'admin';
+
+  useEffect(() => {
+    if (isAdmin && !inProfileCard && authMode !== 'reset') {
+      navigate({ to: '/admin', replace: true });
+    }
+  }, [isAdmin, inProfileCard, authMode, navigate]);
 
   // Patron Dashboard Tabs
   const [activeTab, setActiveTab] = useState<'bookings' | 'profile' | 'address' | 'perks'>('bookings');
@@ -977,7 +986,7 @@ export function AuthForm({
                                     flexShrink: 0,
                                   }}
                                   onError={(e) => {
-                                    e.currentTarget.src = ivory;
+                                    e.currentTarget.src = toSrc(ivory);
                                   }}
                                 />
                                 <div style={{ minWidth: 0 }}>
@@ -1659,7 +1668,7 @@ export function AuthForm({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: inProfileCard ? '0' : '2.5rem 1rem calc(80px + env(safe-area-inset-bottom, 16px))',
+        padding: inProfileCard ? '0' : '1.5rem 1rem calc(104px + env(safe-area-inset-bottom, 20px))',
         background: '#ffffff',
         boxSizing: 'border-box',
         fontFamily: 'Manrope, sans-serif',
@@ -1674,8 +1683,8 @@ export function AuthForm({
           width: 100%;
           max-width: 960px;
           margin: 0 auto;
-          gap: 2.25rem;
-          padding: 1.5rem 1rem;
+          gap: 1.5rem;
+          padding: 0.75rem 0.5rem;
           box-sizing: border-box;
         }
         @media (min-width: 768px) {

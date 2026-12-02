@@ -442,7 +442,7 @@ export default function BookingsPage() {
                         <span>{order.paymentMethod || 'UPI / QR Code'}</span>
                         {(order.paymentProofUrl || order.paymentResult?.screenshotUrl) && (
                           <span style={{ fontSize: '0.64rem', color: '#047857', background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '1px 5px', borderRadius: '4px', fontWeight: 700 }}>
-                            ðŸ“¸ Proof Attached
+                            📸 Proof Attached
                           </span>
                         )}
                         <span>·</span>
@@ -479,7 +479,7 @@ export default function BookingsPage() {
                     {itemsList.map((it: any, idx: number) => (
                       <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <span style={{ fontSize: '0.82rem', color: '#334155' }}>
-                          {it.name || 'Pure Silk Saree'} Ã— {it.qty || 1}
+                          {it.name || 'Pure Silk Saree'} × {it.qty || 1}
                         </span>
                         <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#092330' }}>
                           ₹{((it.price || 0) * (it.qty || 1)).toLocaleString('en-IN')}

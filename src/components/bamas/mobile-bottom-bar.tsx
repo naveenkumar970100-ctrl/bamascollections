@@ -171,10 +171,10 @@ export function MobileBottomBar() {
         )}
       </Link>
 
-      {/* 4. Profile (Houses Bookings, Order History, Notifications, and Account) */}
+      {/* 4. Profile / Admin Dashboard */}
       <Link
         key="mobile-nav-profile"
-        to="/profile"
+        to={user?.role === 'admin' ? '/admin' : '/profile'}
         style={{
           display: 'flex',
           flexDirection: 'column',

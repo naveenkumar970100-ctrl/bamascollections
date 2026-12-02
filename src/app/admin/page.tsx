@@ -1,6 +1,7 @@
 ﻿'use client';
 import { useNavigate } from '@/lib/router-shim';
 import { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard,
   CalendarCheck,
@@ -94,6 +95,7 @@ type TabType = 'overview' | 'bookings' | 'payments' | 'collections' | 'customers
 export default function AdminPage() {
   const { user, ready } = useCustomer();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const [isMobile, setIsMobile] = useState(() => {
@@ -369,7 +371,7 @@ export default function AdminPage() {
       const order = e.detail;
       if (order) {
         setOrders((prev) => [order, ...prev.filter((o) => o._id !== order._id)]);
-        showNotification(`ðŸ›ï¸ New Order #${order._id?.slice(-6)?.toUpperCase()} received live via WebSocket!`);
+        showNotification(`🛍️ New Order #${order._id?.slice(-6)?.toUpperCase()} received live via WebSocket!`);
       }
     };
 
@@ -391,7 +393,7 @@ export default function AdminPage() {
       const inq = e.detail;
       if (inq) {
         setInquiries((prev) => [inq, ...prev.filter((item) => item._id !== inq._id)]);
-        showNotification(`ðŸ’¬ New Saree Inquiry from ${inq.name}!`);
+        showNotification(`💬 New Saree Inquiry from ${inq.name}!`);
       }
     };
 
@@ -424,7 +426,7 @@ export default function AdminPage() {
           })
         );
         if (payload.message.senderRole !== 'admin') {
-          showNotification(`ðŸ’¬ New message from ${payload.message.senderName}: "${payload.message.text.slice(0, 45)}..."`);
+          showNotification(`💬 New message from ${payload.message.senderName}: "${payload.message.text.slice(0, 45)}..."`);
         }
       }
     };
@@ -432,7 +434,7 @@ export default function AdminPage() {
     const handleRealtimeNotification = (e: any) => {
       const notif = e.detail;
       if (notif) {
-        showNotification(`ðŸ”” ${notif.title || 'New Atelier Notification'}`);
+        showNotification(`🔔 ${notif.title || 'New Atelier Notification'}`);
       }
     };
 
@@ -821,6 +823,7 @@ export default function AdminPage() {
       setIsCreatingNewCategory(false);
       setNewCategoryName('');
       setNewRelatedImageUrl('');
+      queryClient.invalidateQueries({ queryKey: ['featuredProducts'] });
       fetchAllData();
     } catch (err: any) {
       showNotification(`Error: ${err.message}`);
@@ -970,6 +973,7 @@ export default function AdminPage() {
     try {
       await api.admin.deleteProduct(productId);
       setProducts((prev) => prev.filter((p) => p.id !== productId && p._id !== productId));
+      queryClient.invalidateQueries({ queryKey: ['featuredProducts'] });
       showNotification('Saree deleted from collection.');
     } catch (err: any) {
       showNotification(`Error: ${err.message}`);
@@ -1109,6 +1113,7 @@ export default function AdminPage() {
           ? `★ "${p.name}" will now be showcased on the Home Page!`
           : `"${p.name}" removed from Home Page featured list.`
       );
+      queryClient.invalidateQueries({ queryKey: ['featuredProducts'] });
       fetchAllData();
     } catch (err: any) {
       showNotification(`Error: ${err.message}`);
@@ -1131,6 +1136,7 @@ export default function AdminPage() {
 
     try {
       await api.siteConfig.update(siteConfig);
+      queryClient.invalidateQueries({ queryKey: ['siteConfig'] });
       showNotification('Branding & Site Configuration saved in database!');
     } catch (err: any) {
       showNotification(`Error: ${err.message}`);
@@ -4070,7 +4076,7 @@ export default function AdminPage() {
                                     </div>
                                     <div>
                                       <span style={{ color: '#8c9ea7', fontSize: '0.72rem', display: 'block' }}>Quantity</span>
-                                      <span style={{ fontWeight: 700, color: '#092330' }}>Ã— {item.qty}</span>
+                                      <span style={{ fontWeight: 700, color: '#092330' }}>× {item.qty}</span>
                                     </div>
                                     <div>
                                       <span style={{ color: '#8c9ea7', fontSize: '0.72rem', display: 'block' }}>Subtotal</span>
@@ -4279,7 +4285,7 @@ export default function AdminPage() {
                             </span>
                             {(selectedBookingOrder.paymentProofUrl || selectedBookingOrder.paymentResult?.screenshotUrl) ? (
                               <span style={{ fontSize: '0.62rem', background: '#ecfdf5', color: '#047857', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', border: '1px solid #a7f3d0' }}>
-                                ðŸ“¸ Proof Attached
+                                📸 Proof Attached
                               </span>
                             ) : (
                               <span style={{ fontSize: '0.62rem', background: '#f1f5f9', color: '#64748b', fontWeight: 600, padding: '2px 6px', borderRadius: '4px' }}>
@@ -4814,7 +4820,7 @@ export default function AdminPage() {
                                 )}
                                 {(order.paymentProofUrl || order.paymentResult?.screenshotUrl) && (
                                   <span style={{ fontSize: '0.6rem', color: '#047857', fontWeight: 700, background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '0.08rem 0.35rem', borderRadius: '4px' }}>
-                                    ðŸ“¸ Proof
+                                    📸 Proof
                                   </span>
                                 )}
                               </div>
@@ -5015,7 +5021,7 @@ export default function AdminPage() {
                                   )}
                                   {(order.paymentProofUrl || order.paymentResult?.screenshotUrl) && (
                                     <span style={{ fontSize: '0.7rem', color: '#047857', fontWeight: 700, background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '0.1rem 0.5rem', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                      ðŸ“¸ Proof Attached
+                                      📸 Proof Attached
                                     </span>
                                   )}
                                   <span style={{ fontSize: '0.75rem', color: '#688c99', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -5040,7 +5046,7 @@ export default function AdminPage() {
                                   )}
                                   {(order.customerPhone || order.shippingAddress?.phone) && (
                                     <span style={{ fontWeight: 400, color: '#688c99', marginLeft: '0.5rem', fontSize: '0.78rem' }}>
-                                      · ðŸ“ž {order.customerPhone || order.shippingAddress?.phone}
+                                      · 📞 {order.customerPhone || order.shippingAddress?.phone}
                                     </span>
                                   )}
                                 </div>
@@ -7167,7 +7173,7 @@ export default function AdminPage() {
                                 Uploading Cover to Cloudinary...
                               </>
                             ) : (
-                              <>ðŸ“ Choose Primary Cover Photo & Upload</>
+                              <>📷 Choose Primary Cover Photo & Upload</>
                             )}
                           </button>
 
@@ -8369,7 +8375,7 @@ export default function AdminPage() {
                                   border: c.role === 'admin' ? '1px solid rgba(212, 175, 55, 0.4)' : 'none',
                                 }}
                               >
-                                {c.role === 'admin' ? 'ðŸ‘‘ Admin' : 'Customer'}
+                                {c.role === 'admin' ? '👑 Admin' : 'Customer'}
                               </span>
                             </td>
                             <td style={{ padding: '0.85rem 1rem', color: '#527482' }}>
@@ -10092,7 +10098,7 @@ export default function AdminPage() {
                                         gap: '0.35rem',
                                       }}
                                     >
-                                      <span>{isAdmin ? 'ðŸ‘‘ You (Bamas Admin)' : inq.name}</span>
+                                      <span>{isAdmin ? '👑 You (Bamas Admin)' : inq.name}</span>
                                       <span style={{ fontSize: '0.65rem', color: '#94a3b8', fontWeight: 400 }}>
                                         {msg.createdAt
                                           ? new Date(msg.createdAt).toLocaleTimeString([], {
@@ -10446,7 +10452,7 @@ export default function AdminPage() {
                               cursor: 'pointer',
                             }}
                           >
-                            ðŸ“ Upload Banner
+                            📷 Upload Banner
                           </button>
                         </div>
                         <input
@@ -10533,7 +10539,7 @@ export default function AdminPage() {
                               cursor: 'pointer',
                             }}
                           >
-                            ðŸ“ Upload Logo
+                            📷 Upload Logo
                           </button>
                         </div>
                         <input

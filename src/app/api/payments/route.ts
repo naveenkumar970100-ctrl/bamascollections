@@ -30,9 +30,13 @@ export async function GET(req: NextRequest) {
 
     const payments = await Payment.find(filter)
       .populate('order', 'orderItems shippingAddress status totalPrice createdAt isPaid')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
-    const all = await Payment.find({});
+    const all =
+      Object.keys(filter).length === 0
+        ? payments
+        : await Payment.find({}).select('status amount').lean();
     const totalVolume = all
       .filter((p) => p.status === 'Completed')
       .reduce((sum, p) => sum + (p.amount || 0), 0);
