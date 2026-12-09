@@ -64,7 +64,10 @@ export function Pieces({
       },
       1
     );
-    window.location.href = '/cart';
+    const id = p.id || p._id || p.slug;
+    setAddedId(id);
+    setTimeout(() => setAddedId((prev) => (prev === id ? null : prev)), 2000);
+    setCartDrawerOpen(true);
   }
 
   function handleBuyNow(p: any) {

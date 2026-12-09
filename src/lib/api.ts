@@ -45,8 +45,22 @@ export async function apiRequest<T = any>(
   }));
 
   if (!response.ok || data.success === false) {
+    if (
+      response.status === 401 &&
+      typeof window !== 'undefined' &&
+      token &&
+      !cleanEndpoint.startsWith('/auth/login') &&
+      !cleanEndpoint.startsWith('/auth/register')
+    ) {
+      localStorage.removeItem('bamas_token');
+      localStorage.removeItem('bamas_user');
+      refreshSocketAuth();
+      window.dispatchEvent(new Event('bamas_auth_changed'));
+    }
     const errorMessage = data.message || `Request failed with status ${response.status}`;
-    throw new Error(errorMessage);
+    const err: any = new Error(errorMessage);
+    err.status = response.status;
+    throw err;
   }
 
   return data;
@@ -113,8 +127,16 @@ export const api = {
 
     getCurrentUser() {
       try {
+        if (typeof window === 'undefined') return null;
+        const token = localStorage.getItem('bamas_token');
         const stored = localStorage.getItem('bamas_user');
-        return stored ? JSON.parse(stored) : null;
+        if (!token || !stored) {
+          if (stored && !token) {
+            localStorage.removeItem('bamas_user');
+          }
+          return null;
+        }
+        return JSON.parse(stored);
       } catch {
         return null;
       }

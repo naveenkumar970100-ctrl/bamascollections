@@ -519,7 +519,7 @@ export default function CartPage() {
                       >
                         <button
                           type="button"
-                          onClick={() => cart.updateQuantity(item.id, Math.max(1, (item.quantity || 1) - 1))}
+                          onClick={() => cart.updateQuantity(item.id, (item.quantity || 1) - 1)}
                           aria-label="Decrease quantity"
                           style={{
                             width: '32px',

@@ -55,7 +55,6 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { pageHead } from '@/lib/page-head';
 import { NotificationBell } from '@/components/bamas/notification-bell';
 import { AdminPaymentsView, PaymentItem, PaymentMethodItem } from '@/components/bamas/admin-payments-view';
-import { collection } from '@/lib/collection';
 import { validateName, validateEmail, validatePhone, validatePrice, validateRequired } from '@/lib/validation';
 import bamasLogo from '@/assets/bamas-logo.jpg';
 import ivorySaree from '@/assets/ivory-saree.jpg';
@@ -94,6 +93,12 @@ type TabType = 'overview' | 'bookings' | 'payments' | 'collections' | 'customers
 
 export default function AdminPage() {
   const { user, ready } = useCustomer();
+  const [localAdminUser, setLocalAdminUser] = useState<any>(() => {
+    if (typeof window !== 'undefined') {
+      return api.auth.getCurrentUser();
+    }
+    return null;
+  });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -146,7 +151,7 @@ export default function AdminPage() {
   const [stats, setStats] = useState<any>(null);
   const [orders, setOrders] = useState<any[]>([]);
   const [inquiries, setInquiries] = useState<any[]>([]);
-  const [products, setProducts] = useState<any[]>(collection);
+  const [products, setProducts] = useState<any[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
   const [reviews, setReviews] = useState<any[]>([]);
   const [reviewFilter, setReviewFilter] = useState('All');
@@ -341,10 +346,8 @@ export default function AdminPage() {
       if (statsRes.data) setStats(statsRes.data);
       if (ordersRes.data) setOrders(ordersRes.data);
       if (inquiriesRes.data) setInquiries(inquiriesRes.data);
-      if (productsRes.data && productsRes.data.length > 0) {
+      if (productsRes.data) {
         setProducts(productsRes.data);
-      } else if (collection && collection.length > 0) {
-        setProducts(collection);
       }
       if (usersRes.data) setCustomers(usersRes.data);
       if (configRes.data) setSiteConfig(configRes.data);
@@ -364,6 +367,12 @@ export default function AdminPage() {
   };
 
   useEffect(() => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('bamas_token') : null;
+    const isVerifiedAdmin = Boolean(ready && token && (user?.role === 'admin' || localAdminUser?.role === 'admin'));
+    if (!isVerifiedAdmin) {
+      return;
+    }
+
     fetchAllData();
     getSocket();
 
@@ -521,7 +530,7 @@ export default function AdminPage() {
       window.removeEventListener('bamas_payment_config_updated', handleRealtimePaymentConfig);
       clearInterval(interval);
     };
-  }, []);
+  }, [ready, user?.role, localAdminUser?.role]);
 
   useEffect(() => {
     setSelectedBookingOrder(null);
@@ -1143,13 +1152,6 @@ export default function AdminPage() {
     }
   };
 
-  const [localAdminUser, setLocalAdminUser] = useState<any>(() => {
-    if (typeof window !== 'undefined') {
-      return api.auth.getCurrentUser();
-    }
-    return null;
-  });
-
   useEffect(() => {
     const handleAuthSync = () => {
       if (typeof window !== 'undefined') {
@@ -1160,14 +1162,15 @@ export default function AdminPage() {
     return () => window.removeEventListener('bamas_auth_changed', handleAuthSync);
   }, []);
 
-  const [adminEmail, setAdminEmail] = useState('admin@bamas.com');
-  const [adminPassword, setAdminPassword] = useState('admin@123');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
   const [showAdminPassword, setShowAdminPassword] = useState(false);
   const [adminLoggingIn, setAdminLoggingIn] = useState(false);
   const [adminLoginError, setAdminLoginError] = useState<string | null>(null);
 
-  const activeUser = localAdminUser || user || (typeof window !== 'undefined' ? api.auth.getCurrentUser() : null);
-  const isAdmin = activeUser?.role === 'admin';
+  const hasToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('bamas_token'));
+  const activeUser = hasToken ? (user || localAdminUser) : null;
+  const isAdmin = Boolean(ready && activeUser?.role === 'admin');
 
   const handleDirectAdminLogin = async (e?: React.FormEvent, customEmail?: string, customPass?: string) => {
     if (e) e.preventDefault();
@@ -1189,6 +1192,9 @@ export default function AdminPage() {
       });
 
       if (res.data?.role !== 'admin') {
+        api.auth.logout();
+        setLocalAdminUser(null);
+        window.dispatchEvent(new Event('bamas_auth_changed'));
         throw new Error('This account does not have administrator privileges. Please sign in with an authorized admin account.');
       }
 
@@ -1290,27 +1296,7 @@ export default function AdminPage() {
     }
   };
 
-  // Executive Admin Portal: Auto-authenticated session (Login gate removed per user request)
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const cur = api.auth.getCurrentUser();
-      const token = localStorage.getItem('bamas_token');
-      if (!token || !cur || cur.role !== 'admin') {
-        api.auth
-          .login({
-            identifier: 'admin@bamas.com',
-            password: 'admin@123',
-          })
-          .then((res) => {
-            if (res.data) {
-              setLocalAdminUser(res.data);
-              fetchAllData();
-            }
-          })
-          .catch(() => {});
-      }
-    }
-  }, []);
+  // Auto-login removed: Admin must explicitly authenticate with valid credentials & JWT.
 
   // Filtered orders
   const filteredOrders = orders.filter((o) => {
@@ -1355,6 +1341,27 @@ export default function AdminPage() {
       inq.message?.toLowerCase().includes(q)
     );
   });
+
+  if (!ready) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'linear-gradient(180deg, #061821 0%, #0b222f 50%, #061821 100%)',
+          color: '#d4af37',
+          fontFamily: 'Manrope, sans-serif',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.95rem', fontWeight: 600 }}>
+          <RefreshCw size={18} className="animate-spin" />
+          <span>Verifying session...</span>
+        </div>
+      </div>
+    );
+  }
 
   // Dedicated Executive Admin Portal Sign-In View (When signed out or unauthenticated)
   if (!isAdmin) {
@@ -1514,7 +1521,7 @@ export default function AdminPage() {
                 <input
                   type={showAdminPassword ? 'text' : 'password'}
                   required
-                  placeholder="admin@123"
+                  placeholder="Enter administrator password"
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
                   style={{
@@ -1579,30 +1586,6 @@ export default function AdminPage() {
                   </>
                 )}
               </Button>
-
-              <button
-                type="button"
-                onClick={() => handleDirectAdminLogin(undefined, 'admin@bamas.com', 'admin@123')}
-                disabled={adminLoggingIn}
-                style={{
-                  width: '100%',
-                  padding: '0.65rem 1rem',
-                  borderRadius: '8px',
-                  border: '1px solid rgba(212, 175, 55, 0.4)',
-                  background: 'rgba(212, 175, 55, 0.1)',
-                  color: '#d4af37',
-                  fontSize: '0.84rem',
-                  fontWeight: 600,
-                  cursor: adminLoggingIn ? 'not-allowed' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.45rem',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                <Sparkles size={14} /> 1-Click Instant Admin Access (admin@bamas.com)
-              </button>
 
               <a
                 href="/"
@@ -1936,13 +1919,13 @@ export default function AdminPage() {
         {/* TOPBAR */}
         <header
           style={{
-            height: '64px',
+            height: isMobile ? '56px' : '64px',
             background: '#ffffff',
-            borderBottom: '1px solid #dce8ec',
+            borderBottom: '1px solid #e2e8f0',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '0 1.5rem',
+            padding: isMobile ? '0 1rem' : '0 1.5rem',
             position: 'sticky',
             top: 0,
             zIndex: 800,
@@ -2008,16 +1991,18 @@ export default function AdminPage() {
                 textTransform: 'capitalize',
               }}
             >
-              {activeTab === 'bookings'
-                ? 'Bookings & Orders'
+              {activeTab === 'overview'
+                ? isMobile ? 'Dashboard' : 'Overview'
+                : activeTab === 'bookings'
+                ? isMobile ? 'Bookings' : 'Bookings & Orders'
                 : activeTab === 'payments'
                 ? 'Payments & UPI Gateways'
                 : activeTab === 'reviews'
                 ? 'Customer Reviews & Patron Photos'
                 : activeTab === 'inquiries'
-                ? 'Customer Inquiries'
+                ? isMobile ? 'Support' : 'Customer Inquiries'
                 : activeTab === 'profile'
-                ? 'Admin Profile & Hub'
+                ? isMobile ? 'Profile' : 'Admin Profile & Hub'
                 : activeTab}
             </h1>
           </div>
@@ -2040,45 +2025,47 @@ export default function AdminPage() {
           {/* TAB 1: OVERVIEW */}
           {activeTab === 'overview' && (
             <div>
-              {/* MOBILE ONLY: Control Hub Header Banner */}
+              {/* MOBILE ONLY: Clean Executive Summary Strip */}
               {isMobile && (
                 <div
                   style={{
-                    background: 'linear-gradient(135deg, #061821 0%, #0c2b3c 100%)',
+                    background: '#ffffff',
                     borderRadius: '12px',
                     padding: '0.85rem 1rem',
-                    border: '1px solid rgba(212, 175, 55, 0.35)',
-                    boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)',
-                    marginBottom: '1rem',
+                    border: '1px solid #e2e8f0',
+                    boxShadow: '0 1px 4px rgba(9, 35, 48, 0.04)',
+                    marginBottom: '0.85rem',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: '0.75rem',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
                     <img
                       src={defaultLogoUrl}
                       alt="Bamas Collection"
                       style={{
-                        width: '38px',
-                        height: '38px',
+                        width: '36px',
+                        height: '36px',
                         borderRadius: '8px',
-                        border: '1.5px solid #d4af37',
+                        border: '1px solid rgba(212, 175, 55, 0.45)',
                         objectFit: 'cover',
+                        flexShrink: 0,
                       }}
                     />
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                         <span
                           style={{
-                            fontSize: '0.66rem',
+                            fontSize: '0.68rem',
                             fontWeight: 700,
-                            letterSpacing: '0.6px',
+                            letterSpacing: '0.05em',
                             textTransform: 'uppercase',
-                            color: '#d4af37',
+                            color: '#b59028',
                           }}
                         >
-                          Store Control Hub
+                          Live Store
                         </span>
                         <span
                           style={{
@@ -2087,24 +2074,46 @@ export default function AdminPage() {
                             borderRadius: '50%',
                             background: '#22c55e',
                             display: 'inline-block',
-                            boxShadow: '0 0 6px #22c55e',
                           }}
                         />
                       </div>
                       <h2
                         style={{
                           margin: 0,
-                          fontSize: '1rem',
+                          fontSize: '0.96rem',
                           fontWeight: 700,
-                          color: '#ffffff',
-                          fontFamily: 'Cormorant Garamond, serif',
-                          letterSpacing: '0.3px',
+                          color: '#092330',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
                         }}
                       >
                         {activeUser?.name || 'Bamas Admin'}
                       </h2>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => fetchAllData()}
+                    disabled={refreshing}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.3rem',
+                      padding: '0.4rem 0.7rem',
+                      borderRadius: '8px',
+                      border: '1px solid #e2e8f0',
+                      background: '#f8fafc',
+                      color: '#092330',
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
+                    <span>Refresh</span>
+                  </button>
                 </div>
               )}
 
@@ -2202,11 +2211,11 @@ export default function AdminPage() {
                       }}
                       style={{
                         background: '#ffffff',
-                        borderRadius: isMobile ? '10px' : '12px',
-                        padding: isMobile ? '0.85rem 0.75rem' : '1.25rem 1.35rem',
+                        borderRadius: isMobile ? '12px' : '12px',
+                        padding: isMobile ? '0.9rem 0.85rem' : '1.25rem 1.35rem',
                         border: '1px solid #e2e8f0',
-                        borderTop: isMobile ? '2.5px solid #d4af37' : '3px solid #d4af37',
-                        boxShadow: '0 2px 8px rgba(9, 35, 48, 0.04)',
+                        borderTop: isMobile ? '1px solid #e2e8f0' : '3px solid #d4af37',
+                        boxShadow: '0 1px 4px rgba(9, 35, 48, 0.04)',
                         cursor: 'pointer',
                         transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
                         display: 'flex',
@@ -4753,11 +4762,10 @@ export default function AdminPage() {
                             onClick={() => setSelectedBookingOrder(order)}
                             style={{
                               background: '#ffffff',
-                              borderRadius: '10px',
-                              border: '1px solid #dce8ec',
-                              borderLeft: '4px solid #d4af37',
-                              padding: '0.75rem 0.85rem',
-                              boxShadow: '0 2px 6px rgba(9, 35, 48, 0.04)',
+                              borderRadius: '12px',
+                              border: '1px solid #e2e8f0',
+                              padding: '0.85rem',
+                              boxShadow: '0 1px 4px rgba(9, 35, 48, 0.04)',
                               cursor: 'pointer',
                               display: 'flex',
                               alignItems: 'center',
@@ -5164,17 +5172,16 @@ export default function AdminPage() {
             <div>
               {isEditingProductView ? (
                 isMobile ? (
-                  /* MOBILE VIEW: Simple & Professional Add/Edit Saree Studio */
+                  /* MOBILE VIEW: Simple & Professional Add/Edit Saree */
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', paddingBottom: '2rem' }}>
                   {/* Top Mobile Control Bar */}
                   <div
                     style={{
                       background: '#ffffff',
-                      borderRadius: '10px',
-                      padding: '0.75rem 0.85rem',
-                      border: '1px solid #dce8ec',
-                      borderTop: '3px solid #d4af37',
-                      boxShadow: '0 2px 8px rgba(9, 35, 48, 0.04)',
+                      borderRadius: '12px',
+                      padding: '0.75rem 0.9rem',
+                      border: '1px solid #e2e8f0',
+                      boxShadow: '0 1px 4px rgba(9, 35, 48, 0.04)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -5190,38 +5197,35 @@ export default function AdminPage() {
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '0.3rem',
-                        padding: '0.4rem 0.65rem',
-                        borderRadius: '6px',
-                        border: '1px solid #dce8ec',
-                        background: '#f8fafb',
+                        gap: '0.35rem',
+                        padding: '0.45rem 0.75rem',
+                        borderRadius: '8px',
+                        border: '1px solid #e2e8f0',
+                        background: '#f8fafc',
                         color: '#092330',
-                        fontSize: '0.76rem',
+                        fontSize: '0.78rem',
                         fontWeight: 600,
                         cursor: 'pointer',
                       }}
                     >
-                      <ArrowLeft size={14} style={{ color: '#d4af37' }} /> Back
+                      <ArrowLeft size={14} /> Back
                     </button>
 
-                    <div style={{ textAlign: 'center', flex: 1, minWidth: 0 }}>
-                      <h3
-                        style={{
-                          margin: 0,
-                          fontSize: '0.92rem',
-                          fontWeight: 700,
-                          color: '#092330',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {editingProduct ? 'Edit Saree' : 'Add New Saree'}
-                      </h3>
-                      <span style={{ fontSize: '0.65rem', color: '#688c99' }}>
-                        {editingProduct ? 'Updating Catalog Piece' : 'New Collection Drape'}
-                      </span>
-                    </div>
+                    <h3
+                      style={{
+                        margin: 0,
+                        fontSize: '0.95rem',
+                        fontWeight: 700,
+                        color: '#092330',
+                        textAlign: 'center',
+                        flex: 1,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {editingProduct ? 'Edit Saree' : 'New Saree'}
+                    </h3>
 
                     <button
                       type="button"
@@ -5231,15 +5235,14 @@ export default function AdminPage() {
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '0.3rem',
-                        padding: '0.42rem 0.85rem',
-                        borderRadius: '6px',
-                        background: 'linear-gradient(135deg, #092330 0%, #123747 100%)',
-                        color: '#d4af37',
-                        border: '1px solid #d4af37',
+                        padding: '0.45rem 0.9rem',
+                        borderRadius: '8px',
+                        background: '#092330',
+                        color: '#ffffff',
+                        border: 'none',
                         fontSize: '0.78rem',
-                        fontWeight: 700,
+                        fontWeight: 600,
                         cursor: 'pointer',
-                        boxShadow: '0 2px 6px rgba(9, 35, 48, 0.15)',
                       }}
                     >
                       {savingProduct ? (
@@ -5255,17 +5258,17 @@ export default function AdminPage() {
                   <div
                     style={{
                       background: '#ffffff',
-                      borderRadius: '10px',
-                      padding: '0.85rem',
-                      border: '1px solid #dce8ec',
-                      boxShadow: '0 1px 4px rgba(9, 35, 48, 0.03)',
+                      borderRadius: '12px',
+                      padding: '0.95rem',
+                      border: '1px solid #e2e8f0',
+                      boxShadow: '0 1px 4px rgba(9, 35, 48, 0.04)',
                     }}
                   >
-                    <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#d4af37', marginBottom: '0.6rem' }}>
-                      1. Saree Cover Photo
+                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#092330', marginBottom: '0.65rem' }}>
+                      Cover Photo
                     </div>
-                    <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                      <div style={{ width: '80px', height: '105px', borderRadius: '8px', overflow: 'hidden', border: '1.5px solid #d4af37', flexShrink: 0, background: '#f8fafb' }}>
+                    <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center' }}>
+                      <div style={{ width: '76px', height: '98px', borderRadius: '10px', overflow: 'hidden', border: '1px solid #e2e8f0', flexShrink: 0, background: '#f8fafc' }}>
                         <img
                           src={toImg(productFormData.image) || defaultIvoryUrl}
                           alt="Preview"
@@ -5273,39 +5276,40 @@ export default function AdminPage() {
                           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                         />
                       </div>
-                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                         <label
                           style={{
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            gap: '0.35rem',
-                            padding: '0.45rem 0.65rem',
-                            borderRadius: '6px',
-                            background: 'rgba(212, 175, 55, 0.12)',
+                            gap: '0.4rem',
+                            padding: '0.5rem 0.75rem',
+                            borderRadius: '8px',
+                            background: '#f8fafc',
                             color: '#092330',
-                            border: '1px solid #d4af37',
-                            fontSize: '0.76rem',
+                            border: '1px solid #cbd5e1',
+                            fontSize: '0.78rem',
                             fontWeight: 600,
                             cursor: uploadingImage ? 'not-allowed' : 'pointer',
                           }}
                         >
                           {uploadingImage ? <RefreshCw size={13} className="animate-spin" /> : <UploadCloud size={14} />}
-                          <span>{uploadingImage ? 'Uploading...' : 'Upload Saree Photo'}</span>
+                          <span>{uploadingImage ? 'Uploading...' : 'Upload Photo'}</span>
                           <input type="file" accept="image/*" onChange={handleImageFileChange} disabled={uploadingImage} style={{ display: 'none' }} />
                         </label>
                         <input
                           type="text"
-                          placeholder="Or paste online image URL..."
+                          placeholder="Paste image URL..."
                           value={productFormData.image}
                           onChange={(e) => setProductFormData((prev) => ({ ...prev, image: e.target.value }))}
                           style={{
                             width: '100%',
-                            padding: '0.38rem 0.55rem',
-                            borderRadius: '6px',
-                            border: '1px solid #dce8ec',
-                            fontSize: '0.72rem',
-                            color: '#092330',
+                            padding: '0.45rem 0.65rem',
+                            borderRadius: '8px',
+                            border: '1px solid #e2e8f0',
+                            background: '#f8fafc',
+                            fontSize: '0.74rem',
+                            color: '#475569',
                           }}
                         />
                       </div>
@@ -5316,20 +5320,20 @@ export default function AdminPage() {
                   <div
                     style={{
                       background: '#ffffff',
-                      borderRadius: '10px',
-                      padding: '0.85rem',
-                      border: '1px solid #dce8ec',
-                      boxShadow: '0 1px 4px rgba(9, 35, 48, 0.03)',
+                      borderRadius: '12px',
+                      padding: '0.95rem',
+                      border: '1px solid #e2e8f0',
+                      boxShadow: '0 1px 4px rgba(9, 35, 48, 0.04)',
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: '0.65rem',
+                      gap: '0.75rem',
                     }}
                   >
-                    <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#d4af37' }}>
-                      2. Saree Specifications
+                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#092330' }}>
+                      Details
                     </div>
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#527482', marginBottom: '0.2rem' }}>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: '#64748b', marginBottom: '0.25rem' }}>
                         Saree Name *
                       </label>
                       <input
@@ -5339,10 +5343,10 @@ export default function AdminPage() {
                         onChange={(e) => setProductFormData((prev) => ({ ...prev, name: e.target.value }))}
                         style={{
                           width: '100%',
-                          padding: '0.45rem 0.65rem',
-                          borderRadius: '6px',
-                          border: '1px solid #dce8ec',
-                          fontSize: '0.8rem',
+                          padding: '0.52rem 0.7rem',
+                          borderRadius: '8px',
+                          border: '1px solid #e2e8f0',
+                          fontSize: '0.84rem',
                           fontWeight: 600,
                           color: '#092330',
                         }}
@@ -5350,7 +5354,7 @@ export default function AdminPage() {
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#527482', marginBottom: '0.2rem' }}>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: '#64748b', marginBottom: '0.25rem' }}>
                         Category *
                       </label>
                       <select
@@ -5358,10 +5362,10 @@ export default function AdminPage() {
                         onChange={(e) => setProductFormData((prev) => ({ ...prev, category: e.target.value }))}
                         style={{
                           width: '100%',
-                          padding: '0.45rem 0.65rem',
-                          borderRadius: '6px',
-                          border: '1px solid #dce8ec',
-                          fontSize: '0.8rem',
+                          padding: '0.52rem 0.7rem',
+                          borderRadius: '8px',
+                          border: '1px solid #e2e8f0',
+                          fontSize: '0.84rem',
                           color: '#092330',
                           background: '#ffffff',
                         }}
@@ -5372,9 +5376,9 @@ export default function AdminPage() {
                       </select>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#527482', marginBottom: '0.2rem' }}>
+                        <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: '#64748b', marginBottom: '0.25rem' }}>
                           Fabric
                         </label>
                         <input
@@ -5382,11 +5386,11 @@ export default function AdminPage() {
                           placeholder="Pure Silk"
                           value={productFormData.fabric}
                           onChange={(e) => setProductFormData((prev) => ({ ...prev, fabric: e.target.value }))}
-                          style={{ width: '100%', padding: '0.42rem 0.55rem', borderRadius: '6px', border: '1px solid #dce8ec', fontSize: '0.78rem', color: '#092330' }}
+                          style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '0.82rem', color: '#092330' }}
                         />
                       </div>
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#527482', marginBottom: '0.2rem' }}>
+                        <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: '#64748b', marginBottom: '0.25rem' }}>
                           Color
                         </label>
                         <input
@@ -5394,13 +5398,13 @@ export default function AdminPage() {
                           placeholder="Crimson Red"
                           value={productFormData.color}
                           onChange={(e) => setProductFormData((prev) => ({ ...prev, color: e.target.value }))}
-                          style={{ width: '100%', padding: '0.42rem 0.55rem', borderRadius: '6px', border: '1px solid #dce8ec', fontSize: '0.78rem', color: '#092330' }}
+                          style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '0.82rem', color: '#092330' }}
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#527482', marginBottom: '0.2rem' }}>
+                      <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: '#64748b', marginBottom: '0.25rem' }}>
                         Occasion & Border Style
                       </label>
                       <input
@@ -5408,7 +5412,7 @@ export default function AdminPage() {
                         placeholder="Bridal / Festive / Wedding Zari Border"
                         value={productFormData.border}
                         onChange={(e) => setProductFormData((prev) => ({ ...prev, border: e.target.value }))}
-                        style={{ width: '100%', padding: '0.42rem 0.55rem', borderRadius: '6px', border: '1px solid #dce8ec', fontSize: '0.78rem', color: '#092330' }}
+                        style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '0.82rem', color: '#092330' }}
                       />
                     </div>
                   </div>
@@ -5417,39 +5421,39 @@ export default function AdminPage() {
                   <div
                     style={{
                       background: '#ffffff',
-                      borderRadius: '10px',
-                      padding: '0.85rem',
-                      border: '1px solid #dce8ec',
-                      boxShadow: '0 1px 4px rgba(9, 35, 48, 0.03)',
+                      borderRadius: '12px',
+                      padding: '0.95rem',
+                      border: '1px solid #e2e8f0',
+                      boxShadow: '0 1px 4px rgba(9, 35, 48, 0.04)',
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: '0.65rem',
+                      gap: '0.75rem',
                     }}
                   >
-                    <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#d4af37' }}>
-                      3. Pricing & Inventory
+                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#092330' }}>
+                      Pricing & Stock
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#527482', marginBottom: '0.2rem' }}>
+                        <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: '#64748b', marginBottom: '0.25rem' }}>
                           Price (₹) *
                         </label>
                         <input
                           type="number"
                           value={productFormData.price}
                           onChange={(e) => setProductFormData((prev) => ({ ...prev, price: Number(e.target.value) }))}
-                          style={{ width: '100%', padding: '0.45rem 0.55rem', borderRadius: '6px', border: '1.5px solid #d4af37', fontSize: '0.88rem', fontWeight: 700, color: '#092330' }}
+                          style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.86rem', fontWeight: 700, color: '#092330' }}
                         />
                       </div>
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#527482', marginBottom: '0.2rem' }}>
+                        <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: '#64748b', marginBottom: '0.25rem' }}>
                           Original Price (₹)
                         </label>
                         <input
                           type="number"
                           value={productFormData.originalPrice}
                           onChange={(e) => setProductFormData((prev) => ({ ...prev, originalPrice: Number(e.target.value) }))}
-                          style={{ width: '100%', padding: '0.45rem 0.55rem', borderRadius: '6px', border: '1px solid #dce8ec', fontSize: '0.82rem', color: '#688c99' }}
+                          style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '0.82rem', color: '#64748b' }}
                         />
                       </div>
                     </div>
@@ -5457,12 +5461,12 @@ export default function AdminPage() {
                     {productFormData.originalPrice > productFormData.price && (
                       <div
                         style={{
-                          background: 'rgba(16, 185, 129, 0.1)',
-                          border: '1px solid rgba(16, 185, 129, 0.3)',
-                          borderRadius: '6px',
-                          padding: '0.3rem 0.55rem',
-                          fontSize: '0.72rem',
-                          fontWeight: 700,
+                          background: 'rgba(16, 185, 129, 0.08)',
+                          border: '1px solid rgba(16, 185, 129, 0.25)',
+                          borderRadius: '8px',
+                          padding: '0.35rem 0.65rem',
+                          fontSize: '0.74rem',
+                          fontWeight: 600,
                           color: '#047857',
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -5470,45 +5474,43 @@ export default function AdminPage() {
                         }}
                       >
                         <span>Discount: ₹{(productFormData.originalPrice - productFormData.price).toLocaleString('en-IN')} off</span>
-                        <span>({Math.round(((productFormData.originalPrice - productFormData.price) / productFormData.originalPrice) * 100)}% savings)</span>
+                        <span>({Math.round(((productFormData.originalPrice - productFormData.price) / productFormData.originalPrice) * 100)}%)</span>
                       </div>
                     )}
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', alignItems: 'center' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', alignItems: 'end' }}>
                       <div>
-                        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: '#527482', marginBottom: '0.2rem' }}>
+                        <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 600, color: '#64748b', marginBottom: '0.25rem' }}>
                           Stock Count
                         </label>
                         <input
                           type="number"
                           value={productFormData.countInStock}
                           onChange={(e) => setProductFormData((prev) => ({ ...prev, countInStock: Number(e.target.value) }))}
-                          style={{ width: '100%', padding: '0.42rem 0.55rem', borderRadius: '6px', border: '1px solid #dce8ec', fontSize: '0.8rem', color: '#092330' }}
+                          style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '0.84rem', color: '#092330' }}
                         />
                       </div>
-                      <div style={{ paddingTop: '0.85rem' }}>
-                        <button
-                          type="button"
-                          onClick={() => setProductFormData((prev) => ({ ...prev, isFeatured: !prev.isFeatured }))}
-                          style={{
-                            width: '100%',
-                            padding: '0.45rem 0.5rem',
-                            borderRadius: '6px',
-                            border: productFormData.isFeatured ? '1px solid #d4af37' : '1px solid #dce8ec',
-                            background: productFormData.isFeatured ? '#092330' : '#f8fafb',
-                            color: productFormData.isFeatured ? '#d4af37' : '#688c99',
-                            fontSize: '0.74rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '0.3rem',
-                          }}
-                        >
-                          <Sparkles size={12} /> {productFormData.isFeatured ? '★ Featured' : '+ Feature'}
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setProductFormData((prev) => ({ ...prev, isFeatured: !prev.isFeatured }))}
+                        style={{
+                          width: '100%',
+                          padding: '0.54rem 0.65rem',
+                          borderRadius: '8px',
+                          border: productFormData.isFeatured ? '1px solid #d4af37' : '1px solid #e2e8f0',
+                          background: productFormData.isFeatured ? '#092330' : '#f8fafc',
+                          color: productFormData.isFeatured ? '#d4af37' : '#64748b',
+                          fontSize: '0.78rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '0.35rem',
+                        }}
+                      >
+                        <Sparkles size={13} /> {productFormData.isFeatured ? '★ Featured' : '+ Feature'}
+                      </button>
                     </div>
                   </div>
 
@@ -5516,31 +5518,31 @@ export default function AdminPage() {
                   <div
                     style={{
                       background: '#ffffff',
-                      borderRadius: '10px',
-                      padding: '0.85rem',
-                      border: '1px solid #dce8ec',
-                      boxShadow: '0 1px 4px rgba(9, 35, 48, 0.03)',
+                      borderRadius: '12px',
+                      padding: '0.95rem',
+                      border: '1px solid #e2e8f0',
+                      boxShadow: '0 1px 4px rgba(9, 35, 48, 0.04)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '0.65rem',
                     }}
                   >
-                    <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: '#d4af37' }}>
-                      4. Description & Heritage
+                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#092330' }}>
+                      Description
                     </div>
                     <textarea
                       rows={3}
-                      placeholder="Handcrafted saree description, zari craftsmanship, drape details..."
+                      placeholder="Saree description, craftsmanship, and drape details..."
                       value={productFormData.detail}
                       onChange={(e) => setProductFormData((prev) => ({ ...prev, detail: e.target.value }))}
                       style={{
                         width: '100%',
-                        padding: '0.5rem 0.65rem',
-                        borderRadius: '6px',
-                        border: '1px solid #dce8ec',
-                        fontSize: '0.78rem',
+                        padding: '0.55rem 0.7rem',
+                        borderRadius: '8px',
+                        border: '1px solid #e2e8f0',
+                        fontSize: '0.82rem',
                         color: '#092330',
-                        lineHeight: 1.4,
+                        lineHeight: 1.45,
                       }}
                     />
                   </div>
@@ -5552,15 +5554,15 @@ export default function AdminPage() {
                     disabled={savingProduct || uploadingImage}
                     style={{
                       width: '100%',
-                      padding: '0.75rem',
-                      borderRadius: '8px',
-                      background: 'linear-gradient(135deg, #092330 0%, #123747 100%)',
-                      color: '#d4af37',
-                      border: '1px solid #d4af37',
+                      padding: '0.8rem',
+                      borderRadius: '10px',
+                      background: '#092330',
+                      color: '#ffffff',
+                      border: 'none',
                       fontWeight: 700,
                       fontSize: '0.88rem',
                       cursor: 'pointer',
-                      boxShadow: '0 4px 14px rgba(9, 35, 48, 0.2)',
+                      boxShadow: '0 2px 10px rgba(9, 35, 48, 0.16)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -5568,7 +5570,7 @@ export default function AdminPage() {
                     }}
                   >
                     {savingProduct ? <RefreshCw size={15} className="animate-spin" /> : <CheckCircle size={15} />}
-                    <span>{savingProduct ? 'Saving to Database...' : (editingProduct ? 'Update Saree Piece' : 'Publish Saree to Collection')}</span>
+                    <span>{savingProduct ? 'Saving...' : (editingProduct ? 'Save Changes' : 'Publish Saree')}</span>
                   </button>
                 </div>
                 ) : (
@@ -7708,20 +7710,20 @@ export default function AdminPage() {
                   <div
                     style={{
                       background: '#ffffff',
-                      borderRadius: '10px',
-                      padding: '0.85rem',
-                      border: '1px solid #dce8ec',
-                      boxShadow: '0 2px 8px rgba(9, 35, 48, 0.03)',
+                      borderRadius: '12px',
+                      padding: '0.9rem',
+                      border: '1px solid #e2e8f0',
+                      boxShadow: '0 1px 4px rgba(9, 35, 48, 0.04)',
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
                       <div>
-                        <div style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#d4af37' }}>
-                          Collections Studio
-                        </div>
-                        <h3 style={{ margin: 0, fontSize: '1.15rem', fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: '#092330' }}>
-                          Catalog Sarees ({products.length})
+                        <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#092330' }}>
+                          Collections ({products.length})
                         </h3>
+                        <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                          Tap any saree to edit or update stock
+                        </span>
                       </div>
                       <button
                         type="button"
@@ -7735,14 +7737,13 @@ export default function AdminPage() {
                           alignItems: 'center',
                           gap: '0.3rem',
                           padding: '0.45rem 0.85rem',
-                          borderRadius: '6px',
-                          background: 'linear-gradient(135deg, #092330 0%, #123747 100%)',
+                          borderRadius: '8px',
+                          background: '#092330',
                           color: '#d4af37',
-                          border: '1px solid #d4af37',
-                          fontSize: '0.78rem',
+                          border: 'none',
+                          fontSize: '0.76rem',
                           fontWeight: 700,
                           cursor: 'pointer',
-                          boxShadow: '0 2px 8px rgba(9, 35, 48, 0.15)',
                         }}
                       >
                         <Plus size={14} /> Add Saree
@@ -7819,16 +7820,16 @@ export default function AdminPage() {
                           onClick={() => handleStartEditProduct(p)}
                           style={{
                             background: '#ffffff',
-                            borderRadius: '8px',
-                            border: '1px solid #dce8ec',
+                            borderRadius: '12px',
+                            border: '1px solid #e2e8f0',
                             overflow: 'hidden',
                             display: 'flex',
                             flexDirection: 'column',
-                            boxShadow: '0 2px 6px rgba(9, 35, 48, 0.03)',
+                            boxShadow: '0 1px 4px rgba(9, 35, 48, 0.04)',
                             cursor: 'pointer',
                           }}
                         >
-                          <div style={{ position: 'relative', width: '100%', aspectRatio: '3 / 4', background: '#f0f5f7' }}>
+                          <div style={{ position: 'relative', width: '100%', aspectRatio: '3 / 4', background: '#f8fafc' }}>
                             <img
                               src={toImg(p.image) || defaultIvoryUrl}
                               alt={p.name}
@@ -7837,30 +7838,29 @@ export default function AdminPage() {
                               onError={(e) => { (e.currentTarget as HTMLImageElement).src = defaultIvoryUrl; }}
                               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                             />
-                            <span style={{ position: 'absolute', top: '5px', left: '5px', background: 'rgba(9, 35, 48, 0.88)', color: '#ffffff', fontSize: '0.58rem', padding: '0.12rem 0.35rem', borderRadius: '4px', fontWeight: 600 }}>
-                              {p.category}
-                            </span>
                             <button
                               type="button"
                               onClick={(e) => { e.stopPropagation(); handleToggleFeatured(p); }}
+                              title={p.isFeatured ? 'Featured on Home' : 'Feature on Home'}
                               style={{
                                 position: 'absolute',
-                                top: '5px',
-                                right: '5px',
-                                background: p.isFeatured ? '#d4af37' : 'rgba(255, 255, 255, 0.9)',
-                                color: p.isFeatured ? '#061821' : '#688c99',
-                                fontSize: '0.58rem',
+                                top: '6px',
+                                right: '6px',
+                                background: p.isFeatured ? '#d4af37' : 'rgba(255, 255, 255, 0.92)',
+                                color: p.isFeatured ? '#061821' : '#64748b',
+                                fontSize: '0.62rem',
                                 fontWeight: 700,
-                                padding: '0.12rem 0.35rem',
-                                borderRadius: '4px',
+                                padding: '0.18rem 0.42rem',
+                                borderRadius: '6px',
                                 border: 'none',
                                 cursor: 'pointer',
+                                boxShadow: '0 1px 4px rgba(0,0,0,0.12)',
                               }}
                             >
-                              {p.isFeatured ? '★ Home' : '+ Feature'}
+                              {p.isFeatured ? '★ Featured' : '☆ Feature'}
                             </button>
-                            <span style={{ position: 'absolute', bottom: '5px', left: '5px', background: (p.countInStock || 0) > 0 ? 'rgba(16, 185, 129, 0.92)' : 'rgba(239, 68, 68, 0.92)', color: '#ffffff', fontSize: '0.58rem', fontWeight: 600, padding: '0.1rem 0.35rem', borderRadius: '4px' }}>
-                              {(p.countInStock || 0) > 0 ? `Qty: ${p.countInStock}` : 'Out'}
+                            <span style={{ position: 'absolute', bottom: '6px', left: '6px', background: (p.countInStock || 0) > 0 ? 'rgba(6, 24, 33, 0.82)' : 'rgba(185, 28, 28, 0.9)', color: '#ffffff', fontSize: '0.6rem', fontWeight: 600, padding: '0.14rem 0.42rem', borderRadius: '6px' }}>
+                              {(p.countInStock || 0) > 0 ? `Stock: ${p.countInStock}` : 'Out of Stock'}
                             </span>
                           </div>
 
@@ -9233,23 +9233,22 @@ export default function AdminPage() {
                   <div
                     style={{
                       background: '#ffffff',
-                      borderRadius: '10px',
-                      padding: '0.85rem',
-                      border: '1px solid #dce8ec',
-                      borderTop: '3px solid #0e7490',
-                      boxShadow: '0 2px 8px rgba(9, 35, 48, 0.03)',
+                      borderRadius: '12px',
+                      padding: '0.9rem',
+                      border: '1px solid #e2e8f0',
+                      boxShadow: '0 1px 4px rgba(9, 35, 48, 0.04)',
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                      <h3 style={{ margin: 0, fontSize: '1.1rem', fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: '#092330' }}>
-                        Customer Inquiries ({inquiries.length})
+                      <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#092330' }}>
+                        Support & Inquiries ({inquiries.length})
                       </h3>
-                      <span style={{ fontSize: '0.68rem', background: 'rgba(14, 116, 144, 0.12)', color: '#0e7490', padding: '0.12rem 0.5rem', borderRadius: '999px', fontWeight: 700 }}>
+                      <span style={{ fontSize: '0.68rem', background: 'rgba(14, 116, 144, 0.1)', color: '#0e7490', padding: '0.15rem 0.55rem', borderRadius: '999px', fontWeight: 700 }}>
                         {inquiries.filter((i: any) => i.status === 'New').length} New
                       </span>
                     </div>
-                    <p style={{ margin: '0 0 0.65rem', fontSize: '0.74rem', color: '#688c99' }}>
-                      Customer drape inquiries and concierge requests.
+                    <p style={{ margin: '0 0 0.65rem', fontSize: '0.74rem', color: '#64748b' }}>
+                      Manage customer inquiries and concierge messages.
                     </p>
 
                     {/* Search */}
@@ -9314,14 +9313,13 @@ export default function AdminPage() {
                           key={inq._id}
                           style={{
                             background: '#ffffff',
-                            borderRadius: '10px',
-                            border: '1px solid #dce8ec',
-                            borderLeft: `3px solid ${inq.status === 'New' ? '#ef4444' : inq.status === 'In Progress' ? '#0e7490' : '#10b981'}`,
-                            padding: '0.85rem',
-                            boxShadow: '0 1px 4px rgba(9, 35, 48, 0.03)',
+                            borderRadius: '12px',
+                            border: '1px solid #e2e8f0',
+                            padding: '0.9rem',
+                            boxShadow: '0 1px 4px rgba(9, 35, 48, 0.04)',
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: '0.55rem',
+                            gap: '0.6rem',
                           }}
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -9343,12 +9341,12 @@ export default function AdminPage() {
                             </span>
                           </div>
 
-                          <div style={{ background: '#f8fafb', borderRadius: '6px', padding: '0.55rem 0.65rem', border: '1px solid #e5eff2' }}>
-                            <div style={{ fontSize: '0.66rem', fontWeight: 700, color: '#d4af37', textTransform: 'uppercase', marginBottom: '0.15rem' }}>
-                              Interest: {inq.sareeInterest || 'General Drape Consultation'}
+                          <div style={{ background: '#f8fafc', borderRadius: '8px', padding: '0.6rem 0.7rem', border: '1px solid #e2e8f0' }}>
+                            <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#092330', marginBottom: '0.2rem' }}>
+                              {inq.sareeInterest || 'General Drape Consultation'}
                             </div>
-                            <p style={{ margin: 0, fontSize: '0.76rem', color: '#385764', fontStyle: 'italic', lineHeight: 1.35 }}>
-                              "{inq.message}"
+                            <p style={{ margin: 0, fontSize: '0.76rem', color: '#475569', lineHeight: 1.4 }}>
+                              {inq.message}
                             </p>
                           </div>
 
@@ -10706,11 +10704,11 @@ export default function AdminPage() {
               {/* 1. Executive Admin Profile Card */}
               <div
                 style={{
-                  background: 'linear-gradient(135deg, #061821 0%, #0a2432 55%, #071922 100%)',
-                  borderRadius: isMobile ? '14px' : '16px',
-                  padding: isMobile ? '1.25rem 1rem' : '1.75rem 2rem',
-                  border: '1px solid rgba(212, 175, 55, 0.4)',
-                  boxShadow: '0 8px 24px rgba(9, 35, 48, 0.2)',
+                  background: isMobile ? '#ffffff' : 'linear-gradient(135deg, #061821 0%, #0a2432 55%, #071922 100%)',
+                  borderRadius: isMobile ? '12px' : '16px',
+                  padding: isMobile ? '1rem' : '1.75rem 2rem',
+                  border: isMobile ? '1px solid #e2e8f0' : '1px solid rgba(212, 175, 55, 0.4)',
+                  boxShadow: isMobile ? '0 1px 4px rgba(9, 35, 48, 0.04)' : '0 8px 24px rgba(9, 35, 48, 0.2)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -10720,33 +10718,35 @@ export default function AdminPage() {
                   overflow: 'hidden',
                 }}
               >
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '-30px',
-                    right: '-30px',
-                    width: '140px',
-                    height: '140px',
-                    borderRadius: '50%',
-                    background: 'radial-gradient(circle, rgba(212, 175, 55, 0.2) 0%, transparent 70%)',
-                    pointerEvents: 'none',
-                  }}
-                />
+                {!isMobile && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: '-30px',
+                      right: '-30px',
+                      width: '140px',
+                      height: '140px',
+                      borderRadius: '50%',
+                      background: 'radial-gradient(circle, rgba(212, 175, 55, 0.2) 0%, transparent 70%)',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                )}
                 <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '0.85rem' : '1.25rem', position: 'relative', zIndex: 1, minWidth: 0, flex: 1 }}>
                   <div
                     style={{
-                      width: isMobile ? '52px' : '64px',
-                      height: isMobile ? '52px' : '64px',
+                      width: isMobile ? '48px' : '64px',
+                      height: isMobile ? '48px' : '64px',
                       borderRadius: '50%',
-                      background: 'linear-gradient(135deg, #d4af37 0%, #aa820a 100%)',
-                      border: '2.5px solid #ffffff',
+                      background: isMobile ? '#092330' : 'linear-gradient(135deg, #d4af37 0%, #aa820a 100%)',
+                      border: isMobile ? '2px solid #d4af37' : '2.5px solid #ffffff',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#061821',
-                      fontSize: isMobile ? '1.35rem' : '1.65rem',
+                      color: isMobile ? '#d4af37' : '#061821',
+                      fontSize: isMobile ? '1.2rem' : '1.65rem',
                       fontWeight: 800,
-                      boxShadow: '0 4px 14px rgba(212, 175, 55, 0.45)',
+                      boxShadow: isMobile ? 'none' : '0 4px 14px rgba(212, 175, 55, 0.45)',
                       flexShrink: 0,
                     }}
                   >
@@ -10760,13 +10760,13 @@ export default function AdminPage() {
                           fontWeight: 700,
                           letterSpacing: '0.6px',
                           textTransform: 'uppercase',
-                          color: '#d4af37',
+                          color: isMobile ? '#b59028' : '#d4af37',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '0.3rem',
                         }}
                       >
-                        <ShieldCheck size={isMobile ? 12 : 14} /> Administrator Suite
+                        <ShieldCheck size={isMobile ? 12 : 14} /> Administrator
                       </span>
                       <span
                         style={{
@@ -10774,26 +10774,26 @@ export default function AdminPage() {
                           fontWeight: 600,
                           padding: '0.1rem 0.45rem',
                           borderRadius: '999px',
-                          background: 'rgba(34, 197, 94, 0.15)',
-                          color: '#4ade80',
-                          border: '1px solid rgba(34, 197, 94, 0.3)',
+                          background: isMobile ? 'rgba(16, 185, 129, 0.1)' : 'rgba(34, 197, 94, 0.15)',
+                          color: isMobile ? '#047857' : '#4ade80',
+                          border: isMobile ? '1px solid rgba(16, 185, 129, 0.25)' : '1px solid rgba(34, 197, 94, 0.3)',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '0.3rem',
                         }}
                       >
                         <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
-                        Live Synchronized
+                        Active
                       </span>
                     </div>
                     <h2
                       style={{
                         margin: 0,
-                        fontSize: isMobile ? '1.15rem' : '1.45rem',
+                        fontSize: isMobile ? '1.1rem' : '1.45rem',
                         fontWeight: 700,
-                        color: '#ffffff',
-                        fontFamily: 'Cormorant Garamond, serif',
-                        letterSpacing: '0.3px',
+                        color: isMobile ? '#092330' : '#ffffff',
+                        fontFamily: isMobile ? 'Manrope, sans-serif' : 'Cormorant Garamond, serif',
+                        letterSpacing: isMobile ? '0' : '0.3px',
                       }}
                     >
                       {activeUser?.name || 'Bamas Admin'}
@@ -10802,11 +10802,11 @@ export default function AdminPage() {
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '0.85rem',
+                        gap: '0.75rem',
                         flexWrap: 'wrap',
-                        marginTop: '0.25rem',
+                        marginTop: '0.2rem',
                         fontSize: isMobile ? '0.72rem' : '0.82rem',
-                        color: '#93b6c2',
+                        color: isMobile ? '#64748b' : '#93b6c2',
                       }}
                     >
                       <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
@@ -10837,19 +10837,25 @@ export default function AdminPage() {
                       }
                     }}
                     style={{
-                      background: isEditingAdminProfile ? 'rgba(239, 68, 68, 0.15)' : 'rgba(212, 175, 55, 0.15)',
-                      color: isEditingAdminProfile ? '#f87171' : '#d4af37',
-                      border: isEditingAdminProfile ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid rgba(212, 175, 55, 0.5)',
-                      padding: isMobile ? '0.45rem 0.85rem' : '0.55rem 1.15rem',
+                      background: isMobile
+                        ? isEditingAdminProfile ? '#fef2f2' : '#f8fafc'
+                        : isEditingAdminProfile ? 'rgba(239, 68, 68, 0.15)' : 'rgba(212, 175, 55, 0.15)',
+                      color: isMobile
+                        ? isEditingAdminProfile ? '#b91c1c' : '#092330'
+                        : isEditingAdminProfile ? '#f87171' : '#d4af37',
+                      border: isMobile
+                        ? isEditingAdminProfile ? '1px solid #fecaca' : '1px solid #cbd5e1'
+                        : isEditingAdminProfile ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid rgba(212, 175, 55, 0.5)',
+                      padding: isMobile ? '0.45rem 0.8rem' : '0.55rem 1.15rem',
                       borderRadius: '8px',
-                      fontSize: isMobile ? '0.78rem' : '0.84rem',
-                      fontWeight: 700,
+                      fontSize: isMobile ? '0.76rem' : '0.84rem',
+                      fontWeight: 600,
                       cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '0.45rem',
+                      gap: '0.4rem',
                       transition: 'all 0.2s ease',
-                      boxShadow: '0 2px 8px rgba(0, 0, 0, 0.2)',
+                      boxShadow: isMobile ? 'none' : '0 2px 8px rgba(0, 0, 0, 0.2)',
                     }}
                   >
                     {isEditingAdminProfile ? (
@@ -11196,7 +11202,7 @@ export default function AdminPage() {
                             >
                               <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748b' }}>Total Revenue</div>
                               <div style={{ fontSize: isMobile ? '1.15rem' : '1.35rem', fontWeight: 800, color: '#092330', marginTop: '0.2rem' }}>
-                                ₹{(stats?.overview?.totalRevenue || 55440).toLocaleString('en-IN')}
+                                ₹{(paymentStats?.totalRevenue || stats?.overview?.totalRevenue || 0).toLocaleString('en-IN')}
                               </div>
                               <div style={{ fontSize: '0.66rem', color: '#b59028', fontWeight: 600, marginTop: '0.15rem' }}>Paid collected</div>
                             </div>
@@ -11724,14 +11730,13 @@ export default function AdminPage() {
             bottom: 0,
             left: 0,
             right: 0,
-            height: '64px',
-            background: 'rgba(255, 255, 255, 0.98)',
-            backdropFilter: 'blur(16px)',
-            WebkitBackdropFilter: 'blur(16px)',
-            borderTop: '1px solid rgba(212, 175, 55, 0.35)',
-            boxShadow: '0 -4px 20px rgba(9, 35, 48, 0.08)',
+            height: '62px',
+            background: '#ffffff',
+            borderTop: '1px solid #e2e8f0',
+            boxShadow: '0 -2px 12px rgba(9, 35, 48, 0.06)',
             display: 'grid',
             gridTemplateColumns: 'repeat(5, 1fr)',
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)',
             zIndex: 900,
           }}
         >

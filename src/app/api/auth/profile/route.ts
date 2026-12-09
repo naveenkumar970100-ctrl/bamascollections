@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
     await connectDB();
     const user = await getAuthUser(req);
     if (!user) {
-      return errorResponse('User profile not found', 404);
+      return errorResponse('Not authenticated or session expired', 401);
     }
 
     return jsonResponse({
@@ -33,7 +33,7 @@ export async function PUT(req: NextRequest) {
     await connectDB();
     const user = await getAuthUser(req);
     if (!user) {
-      return errorResponse('User not found', 404);
+      return errorResponse('Not authenticated or session expired', 401);
     }
 
     const body = await req.json();

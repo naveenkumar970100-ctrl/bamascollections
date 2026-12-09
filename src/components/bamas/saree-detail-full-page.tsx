@@ -182,7 +182,9 @@ export function SareeDetailFullPage({ saree, onBack }: SareeDetailFullPageProps)
       quantity
     );
 
-    window.location.href = '/cart';
+    setAddedNotice(true);
+    setTimeout(() => setAddedNotice(false), 2000);
+    setCartOpen(true);
   }
 
   // Auto-resume booking checkout if patron signed in from login screen

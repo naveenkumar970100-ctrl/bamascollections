@@ -6,9 +6,9 @@ import { Button } from '@/components/ui/button';
 import { Pieces } from '@/components/bamas/pieces';
 import { SareeDetailFullPage } from '@/components/bamas/saree-detail-full-page';
 import { BookingCheckout } from '@/components/bamas/booking-checkout';
+import { useCustomer } from '@/components/bamas/auth-context';
 import { pageHead } from '@/lib/page-head';
 import { api } from '@/lib/api';
-import { collection } from '@/lib/collection';
 import hero from '@/assets/saree-hero.jpg';
 import rose from '@/assets/rose-saree.jpg';
 import ivory from '@/assets/ivory-saree.jpg';
@@ -88,12 +88,13 @@ function mapProductItem(p: any) {
 
 
 export default function ProductsPage() {
+  const { user, ready } = useCustomer();
   const [selectedSaree, setSelectedSaree] = useState<any | null>(null);
   const [checkoutSaree, setCheckoutSaree] = useState<any | null>(null);
   const [category, setCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [allProducts, setAllProducts] = useState<any[]>(() => collection);
-  const [products, setProducts] = useState<any[]>(() => collection.map(mapProductItem));
+  const [allProducts, setAllProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<any[]>([]);
   const [isLive, setIsLive] = useState(false);
 
   // Check if a saree was selected from home or auto-checkout resumed after login
@@ -128,25 +129,17 @@ export default function ProductsPage() {
       .getAll(category !== 'All' ? { category } : {})
       .then((res) => {
         if (!active) return;
-        if (res.data && res.data.length > 0) {
+        if (res.data) {
           const mapped = res.data.map(mapProductItem);
           setProducts(mapped);
           setIsLive(true);
         } else {
-          const fallback =
-            category === 'All'
-              ? collection
-              : collection.filter((c) => c.category.toLowerCase() === category.toLowerCase());
-          setProducts(fallback.map(mapProductItem));
+          setProducts([]);
         }
       })
       .catch(() => {
         if (active) {
-          const fallback =
-            category === 'All'
-              ? collection
-              : collection.filter((c) => c.category.toLowerCase() === category.toLowerCase());
-          setProducts(fallback.map(mapProductItem));
+          setProducts([]);
           setIsLive(false);
         }
       });
@@ -512,9 +505,13 @@ export default function ProductsPage() {
                 <X size={15} />
                 <span>Clear Search & View All</span>
               </Button>
-            ) : (
+            ) : ready && user?.role === 'admin' ? (
               <a href="/admin" className="text-link" style={{ fontSize: '0.9rem' }}>
                 Open Admin Portal &rarr;
+              </a>
+            ) : (
+              <a href="/" className="text-link" style={{ fontSize: '0.9rem' }}>
+                Return to Home &rarr;
               </a>
             )}
           </div>

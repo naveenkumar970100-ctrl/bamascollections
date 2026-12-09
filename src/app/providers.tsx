@@ -18,13 +18,17 @@ export function Providers({ children }: { children: ReactNode }) {
 
   const [user, setUser] = useState<CustomerUser | null>(() => {
     if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('bamas_token');
       const stored = localStorage.getItem('bamas_user');
-      if (stored) {
+      if (token && stored) {
         try {
           return JSON.parse(stored);
         } catch {
           return null;
         }
+      }
+      if (stored && !token) {
+        localStorage.removeItem('bamas_user');
       }
     }
     return null;
@@ -36,6 +40,7 @@ export function Providers({ children }: { children: ReactNode }) {
     if (typeof window === 'undefined') return;
     const token = localStorage.getItem('bamas_token');
     if (!token) {
+      localStorage.removeItem('bamas_user');
       setUser(null);
       setReady(true);
       return;
@@ -45,9 +50,18 @@ export function Providers({ children }: { children: ReactNode }) {
       if (res && res.data) {
         setUser(res.data);
         localStorage.setItem('bamas_user', JSON.stringify(res.data));
+      } else {
+        localStorage.removeItem('bamas_token');
+        localStorage.removeItem('bamas_user');
+        setUser(null);
       }
-    } catch {
-      // Keep cached user if network fails
+    } catch (err: any) {
+      const status = err?.status;
+      if (status === 401 || status === 403 || status === 404) {
+        localStorage.removeItem('bamas_token');
+        localStorage.removeItem('bamas_user');
+        setUser(null);
+      }
     } finally {
       setReady(true);
     }

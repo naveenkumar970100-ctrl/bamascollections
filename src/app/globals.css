@@ -3730,9 +3730,10 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
     flex-shrink: 0;
   }
 
-  /* PRODUCT DETAILS PAGE MOBILE REDESIGN - SINGLE ACTION BUTTONS ROW, NO DUPLICATES */
+  /* PRODUCT DETAILS PAGE MOBILE REDESIGN - SIMPLE & PROFESSIONAL */
   .pdp-container {
-    padding: 0.75rem 0.85rem 2.5rem !important;
+    padding: 0.75rem 1rem calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+    background: #ffffff !important;
   }
 
   .pdp-top-nav {
@@ -3742,16 +3743,18 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
     gap: 0.5rem !important;
     margin-bottom: 0.75rem !important;
     padding-bottom: 0.5rem !important;
-    border-bottom: 1px solid #eef2f5 !important;
+    border-bottom: 1px solid #f1f5f9 !important;
   }
 
   .pdp-back-button {
     padding: 0.4rem 0.85rem !important;
-    font-size: 0.8rem !important;
-    background: #ffffff !important;
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+    color: #092330 !important;
+    background: #f8fafc !important;
     border: 1px solid #e2e8f0 !important;
     border-radius: 999px !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+    box-shadow: none !important;
     white-space: nowrap !important;
     flex-shrink: 0 !important;
   }
@@ -3759,7 +3762,7 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
   .pdp-layout {
     display: flex !important;
     flex-direction: column !important;
-    gap: 1.25rem !important;
+    gap: 1rem !important;
   }
 
   .pdp-media-column {
@@ -3770,19 +3773,21 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
   .pdp-image-wrapper {
     position: relative !important;
     width: 100% !important;
-    border-radius: 1rem !important;
+    border-radius: 14px !important;
     overflow: hidden !important;
-    background: #f1f5f9 !important;
-    box-shadow: 0 4px 18px rgba(9, 35, 48, 0.08) !important;
-    border: 1px solid rgba(212, 175, 55, 0.25) !important;
+    background: #f8fafc !important;
+    box-shadow: 0 2px 12px rgba(9, 35, 48, 0.06) !important;
+    border: 1px solid #e2e8f0 !important;
   }
 
   .pdp-main-image {
     width: 100% !important;
-    height: clamp(340px, 50vh, 440px) !important;
+    height: auto !important;
+    aspect-ratio: 3 / 4 !important;
+    max-height: 440px !important;
     object-fit: cover !important;
     display: block !important;
-    border-radius: 1rem !important;
+    border-radius: 0 !important;
   }
 
   .pdp-zoom-btn {
@@ -3791,43 +3796,52 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
     width: 34px !important;
     height: 34px !important;
     border-radius: 50% !important;
-    background: rgba(9, 35, 48, 0.8) !important;
-    color: #ffffff !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    color: #092330 !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
     backdrop-filter: blur(6px) !important;
   }
 
   .pdp-certified-badge {
     bottom: 10px !important;
     left: 10px !important;
-    padding: 0.35rem 0.65rem !important;
-    font-size: 0.7rem !important;
+    padding: 0.3rem 0.65rem !important;
+    font-size: 0.68rem !important;
+    font-weight: 600 !important;
     border-radius: 999px !important;
-    background: rgba(9, 35, 48, 0.85) !important;
+    background: rgba(255, 255, 255, 0.94) !important;
+    color: #092330 !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
     backdrop-filter: blur(8px) !important;
   }
 
-  /* Horizontal Swipeable Mobile Gallery Strip */
+  /* Clean Horizontal Swipeable Mobile Gallery Strip */
   .pdp-gallery-strip {
-    margin-top: 0.75rem !important;
-    padding: 0.65rem 0.75rem !important;
-    border-radius: 0.75rem !important;
-    background: #f8fafc !important;
-    border: 1px solid #e2e8f0 !important;
+    margin-top: 0.65rem !important;
+    padding: 0.25rem 0 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    border: none !important;
   }
 
   .pdp-gallery-header {
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    margin-bottom: 0.5rem !important;
+    margin-bottom: 0.45rem !important;
   }
 
   .pdp-gallery-title {
-    font-size: 0.78rem !important;
+    font-size: 0.74rem !important;
+    font-weight: 600 !important;
+    color: #475569 !important;
   }
 
   .pdp-gallery-count {
-    font-size: 0.7rem !important;
+    font-size: 0.68rem !important;
+    color: #64748b !important;
   }
 
   .pdp-gallery-thumbnails {
@@ -3836,8 +3850,8 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
     overflow-x: auto !important;
     scroll-snap-type: x mandatory !important;
     -webkit-overflow-scrolling: touch !important;
-    gap: 0.65rem !important;
-    padding: 0.2rem 0.1rem 0.4rem !important;
+    gap: 0.55rem !important;
+    padding: 0.1rem 0 0.25rem !important;
     scrollbar-width: none !important;
   }
 
@@ -3846,8 +3860,8 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
   }
 
   .pdp-gallery-thumb {
-    flex: 0 0 72px !important;
-    width: 72px !important;
+    flex: 0 0 64px !important;
+    width: 64px !important;
     scroll-snap-align: start !important;
     background: none !important;
     border: none !important;
@@ -3855,8 +3869,8 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
   }
 
   .pdp-gallery-thumb-img-wrap {
-    width: 72px !important;
-    height: 88px !important;
+    width: 64px !important;
+    height: 80px !important;
     border-radius: 8px !important;
     overflow: hidden !important;
     border: 1.5px solid #e2e8f0 !important;
@@ -3866,8 +3880,8 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
   }
 
   .pdp-gallery-thumb.active .pdp-gallery-thumb-img-wrap {
-    border-color: #d4af37 !important;
-    box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.35) !important;
+    border-color: #092330 !important;
+    box-shadow: 0 0 0 1px #092330 !important;
   }
 
   .pdp-gallery-thumb-img-wrap img {
@@ -3877,12 +3891,13 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
   }
 
   .pdp-gallery-thumb-label {
-    font-size: 0.65rem !important;
-    margin-top: 0.25rem !important;
+    font-size: 0.64rem !important;
+    margin-top: 0.2rem !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     display: block !important;
+    color: #64748b !important;
   }
 
   .pdp-gallery-tip {
@@ -3893,24 +3908,24 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
   .pdp-info-column {
     display: flex !important;
     flex-direction: column !important;
-    gap: 1rem !important;
+    gap: 0.9rem !important;
   }
 
   .pdp-header {
     display: flex !important;
     flex-direction: column !important;
-    gap: 0.35rem !important;
+    gap: 0.3rem !important;
   }
 
   .pdp-category-tag {
-    font-size: 0.7rem !important;
-    letter-spacing: 0.08em !important;
+    font-size: 0.68rem !important;
+    letter-spacing: 0.06em !important;
     padding: 0.2rem 0.6rem !important;
     width: fit-content !important;
   }
 
   .pdp-title {
-    font-size: 1.55rem !important;
+    font-size: 1.45rem !important;
     line-height: 1.22 !important;
     color: #092330 !important;
     margin: 0.1rem 0 !important;
@@ -3921,22 +3936,22 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
     flex-wrap: wrap !important;
     align-items: baseline !important;
     gap: 0.5rem !important;
-    margin-top: 0.15rem !important;
+    margin-top: 0.1rem !important;
   }
 
   .pdp-price {
-    font-size: 1.55rem !important;
+    font-size: 1.45rem !important;
     font-weight: 800 !important;
     color: #092330 !important;
   }
 
   .pdp-tax-badge {
-    font-size: 0.7rem !important;
-    padding: 0.2rem 0.5rem !important;
+    font-size: 0.68rem !important;
+    padding: 0.18rem 0.5rem !important;
   }
 
   .pdp-description {
-    font-size: 0.84rem !important;
+    font-size: 0.85rem !important;
     line-height: 1.55 !important;
     color: #475569 !important;
     margin: 0 !important;
@@ -3945,8 +3960,8 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
   .pdp-highlights-row {
     display: flex !important;
     overflow-x: auto !important;
-    gap: 0.5rem !important;
-    padding-bottom: 4px !important;
+    gap: 0.45rem !important;
+    padding-bottom: 2px !important;
     scrollbar-width: none !important;
     -webkit-overflow-scrolling: touch !important;
   }
@@ -3957,20 +3972,25 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
 
   .pdp-highlight-chip {
     flex-shrink: 0 !important;
-    padding: 0.4rem 0.65rem !important;
+    padding: 0.35rem 0.65rem !important;
     font-size: 0.72rem !important;
     border-radius: 999px !important;
     gap: 0.35rem !important;
   }
 
   .pdp-divider {
-    margin: 0.25rem 0 !important;
+    margin: 0.15rem 0 !important;
   }
 
   .pdp-actions-section {
     display: flex !important;
     flex-direction: column !important;
     gap: 0.75rem !important;
+    padding: 0.9rem !important;
+    border-radius: 12px !important;
+    border: 1px solid #e2e8f0 !important;
+    background: #f8fafc !important;
+    margin-top: 0.25rem !important;
   }
 
   .pdp-qty-group {
@@ -3982,24 +4002,27 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
   .pdp-buttons-row {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
-    gap: 0.65rem !important;
+    gap: 0.6rem !important;
   }
 
   .pdp-btn {
-    height: 46px !important;
-    font-size: 0.88rem !important;
-    border-radius: 0.6rem !important;
+    height: 44px !important;
+    font-size: 0.84rem !important;
+    font-weight: 600 !important;
+    border-radius: 10px !important;
   }
 
   .pdp-wa-link {
     padding: 0.55rem 0.75rem !important;
     font-size: 0.78rem !important;
+    border-radius: 10px !important;
     text-align: center !important;
   }
 
   /* Specification Tabs on Mobile */
   .pdp-tabs-container {
-    border-radius: 0.75rem !important;
+    border-radius: 12px !important;
+    border: 1px solid #e2e8f0 !important;
   }
 
   .pdp-tabs-nav {
@@ -4011,36 +4034,19 @@ body:has([role="dialog"][data-state="open"]) .bamas-mobile-bottom-nav {
 
   .pdp-tab-btn {
     flex: 1 !important;
-    min-width: 100px !important;
+    min-width: 96px !important;
     padding: 0.65rem 0.45rem !important;
     font-size: 0.75rem !important;
     white-space: nowrap !important;
   }
 
   .pdp-tab-content {
-    padding: 0.85rem !important;
+    padding: 0.9rem !important;
   }
 
   .pdp-spec-item {
-    font-size: 0.78rem !important;
-    padding-bottom: 0.4rem !important;
-  }
-
-  /* Mobile Single Purchase Actions (Inside Product Card - No Duplicate Sticky Bar) */
-  .pdp-actions-section {
-    padding: 1rem !important;
-    border-radius: 0.75rem !important;
-    margin-top: 0.5rem !important;
-  }
-
-  .pdp-buttons-row {
-    grid-template-columns: 1fr 1fr !important;
-    gap: 0.5rem !important;
-  }
-
-  .pdp-btn {
-    height: 46px !important;
-    font-size: 0.85rem !important;
+    font-size: 0.8rem !important;
+    padding-bottom: 0.45rem !important;
   }
 
   .pdp-mobile-sticky-bar {

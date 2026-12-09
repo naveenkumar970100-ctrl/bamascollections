@@ -1,16 +1,29 @@
 'use client';
 
-import React, { ReactNode } from 'react';
-import { usePathname } from 'next/navigation';
+import React, { ReactNode, useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { SiteHeader, SiteFooter } from '@/components/bamas/shell';
 import { MobileBottomBar } from '@/components/bamas/mobile-bottom-bar';
 import { useCustomer } from '@/components/bamas/auth-context';
 
 export function ClientLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { user } = useCustomer();
+  const router = useRouter();
+  const { user, ready } = useCustomer();
 
   const isAdminRoute = pathname?.startsWith('/admin');
+  const isAdminUser = user?.role === 'admin';
+
+  useEffect(() => {
+    if (ready && isAdminUser && !isAdminRoute) {
+      router.replace('/admin');
+    }
+  }, [ready, isAdminUser, isAdminRoute, router]);
+
+  if (isAdminUser && !isAdminRoute) {
+    return null;
+  }
+
   const isAuthRoute =
     !user &&
     (pathname === '/login' ||

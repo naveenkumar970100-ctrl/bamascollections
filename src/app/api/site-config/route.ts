@@ -3,6 +3,8 @@ import connectDB from '@/lib/mongodb';
 import SiteConfig from '@/models/SiteConfig';
 import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     await connectDB();
@@ -15,7 +17,7 @@ export async function GET() {
       {
         status: 200,
         headers: {
-          'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60',
+          'Cache-Control': 'no-store, max-age=0',
         },
       }
     );

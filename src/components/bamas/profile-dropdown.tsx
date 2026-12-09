@@ -24,7 +24,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
 
 export function ProfileDropdown() {
-  const { user } = useCustomer();
+  const { user, ready } = useCustomer();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -32,7 +32,7 @@ export function ProfileDropdown() {
   const [mounted, setMounted] = useState(false);
   const [orders, setOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
-  const [cartCount, setCartCount] = useState(() => cart.getItems().reduce((acc, it) => acc + (it.quantity || 1), 0));
+  const [cartCount, setCartCount] = useState(0);
   const [copiedCoupon, setCopiedCoupon] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -69,6 +69,7 @@ export function ProfileDropdown() {
     const handleCartUpdate = () => {
       setCartCount(cart.getItems().reduce((acc, it) => acc + (it.quantity || 1), 0));
     };
+    handleCartUpdate();
     const handleOrderSync = () => fetchOrders();
 
     window.addEventListener('bamas_cart_updated', handleCartUpdate);
@@ -120,7 +121,7 @@ export function ProfileDropdown() {
     setTimeout(() => setCopiedCoupon(false), 2000);
   };
 
-  const activeUser = mounted ? user : null;
+  const activeUser = mounted && ready ? user : null;
   const initial = ((activeUser?.name || activeUser?.email || 'U').charAt(0) || 'U').toUpperCase();
   const isAdmin = activeUser?.role === 'admin';
 

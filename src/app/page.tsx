@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Pieces } from '@/components/bamas/pieces';
 import { SareeDetailFullPage } from '@/components/bamas/saree-detail-full-page';
 import { BookingCheckout } from '@/components/bamas/booking-checkout';
-import { collection } from '@/lib/collection';
 import { pageHead } from '@/lib/page-head';
 import { api } from '@/lib/api';
 import hero from '@/assets/saree-hero.jpg';
@@ -89,9 +88,8 @@ export default function Home() {
     } catch {}
   }, []);
 
-  // Prioritize featured and newly added sarees on the homepage
-  const rawProducts =
-    productsResp?.data && productsResp.data.length > 0 ? productsResp.data : collection;
+  // Load products strictly from database
+  const rawProducts = productsResp?.data || [];
 
   // Dynamically derive clean categories from live products
   const homeCategories: string[] = [
@@ -206,7 +204,7 @@ export default function Home() {
   }
 
   return (
-    <main>
+    <main style={{ overflowX: 'hidden' }}>
       <section className="hero">
         <img
           src={getImgSrc(heroImage) || getImgSrc(hero)}
@@ -372,119 +370,117 @@ export default function Home() {
         )}
       </section>
 
-      {/* Royal Bridal & Festive Spotlight */}
+      {/* Unified Editorial Heritage & Spotlight Section */}
       <section
         style={{
-          padding: '2rem 24px 4rem',
+          padding: '1.25rem 16px 2.75rem',
           maxWidth: '1280px',
           margin: 'auto',
         }}
       >
         <div
-          className="spotlight-card spotlight-card-inner reveal"
+          className="reveal"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '2.5rem',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
+            gap: 'clamp(1.25rem, 3vw, 2.5rem)',
             alignItems: 'center',
-            background: 'radial-gradient(circle at top right, rgba(212,175,55,0.12), rgba(15,28,28,0.7))',
-            borderRadius: '1.25rem',
-            padding: '2.5rem',
-            border: '1px solid rgba(212,175,55,0.3)',
+            background: '#ffffff',
+            borderRadius: '16px',
+            padding: 'clamp(1.15rem, 3vw, 2.25rem)',
+            border: '1px solid #e2e8f0',
+            boxShadow: '0 6px 24px rgba(9, 35, 48, 0.05)',
           }}
         >
-          <div className="spotlight-image-grid">
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '0.75rem',
+            }}
+          >
             <img
               src={getImgSrc(maroon)}
               alt="Noor Banarasi Bridal Saree"
-              className="spotlight-photo"
               loading="lazy"
               decoding="async"
               style={{
-                borderRadius: '0.75rem',
+                borderRadius: '12px',
                 width: '100%',
-                height: '320px',
+                aspectRatio: '3 / 4',
                 objectFit: 'cover',
-                objectPosition: 'center 0%',
-                boxShadow: '0 12px 28px rgba(0,0,0,0.25)',
-                border: '1px solid rgba(212,175,55,0.2)',
+                objectPosition: 'center top',
               }}
             />
             <img
-              src={getImgSrc(sapphire)}
-              alt="Royal Sapphire Silk Saree"
-              className="spotlight-photo"
+              src={getImgSrc(rose)}
+              alt="Rose-coloured saree with intricate golden weaving"
               loading="lazy"
               decoding="async"
               style={{
-                borderRadius: '0.75rem',
+                borderRadius: '12px',
                 width: '100%',
-                height: '320px',
+                aspectRatio: '3 / 4',
                 objectFit: 'cover',
-                objectPosition: 'center 0%',
-                marginTop: '1.25rem',
-                boxShadow: '0 12px 28px rgba(0,0,0,0.25)',
-                border: '1px solid rgba(212,175,55,0.2)',
+                objectPosition: 'center top',
               }}
             />
           </div>
+
           <div>
-            <span className="eyebrow" style={{ color: 'var(--gold)' }}>The Bridal & Silk Spotlight</span>
-            <h2
+            <span
+              className="eyebrow"
               style={{
-                fontSize: '2.2rem',
-                margin: '0.5rem 0 1rem',
-                lineHeight: 1.2,
+                color: '#9a7415',
+                fontWeight: 700,
+                letterSpacing: '0.1em',
               }}
             >
-              Heirloom Drapes for Your Landmark Moments.
+              Heritage & Craftsmanship
+            </span>
+            <h2
+              style={{
+                fontSize: 'clamp(1.6rem, 3.2vw, 2.15rem)',
+                margin: '0.45rem 0 0.75rem',
+                lineHeight: 1.2,
+                color: '#092330',
+                fontFamily: 'Cormorant Garamond, serif',
+              }}
+            >
+              A little heritage. A lot of you.
             </h2>
             <p
               style={{
-                opacity: 0.85,
-                lineHeight: 1.7,
-                fontSize: '0.95rem',
-                marginBottom: '1.5rem',
+                color: '#475569',
+                lineHeight: 1.65,
+                fontSize: '0.94rem',
+                marginBottom: '1.35rem',
               }}
             >
-              From royal crimson Banarasi brocades to peacock-hued Kanchipuram silks, each piece in our
-              curated collection is handwoven with certified authentic zari and pure mulberry silk.
+              From royal crimson Banarasi brocades to timeless pure mulberry silk, each piece in our
+              curated collection is handwoven with certified zari — celebrating the connection between
+              tradition and the woman you are today.
             </p>
-            <Button asChild size="lg" className="hero-button">
-              <Link to="/products">
-                Explore Bridal & Silk Edits <ArrowRight size={16} />
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.85rem' }}>
+              <Button
+                asChild
+                size="lg"
+                style={{
+                  background: '#092330',
+                  color: '#ffffff',
+                  borderRadius: '10px',
+                  fontWeight: 600,
+                }}
+              >
+                <Link to="/products">
+                  Explore Collection <ArrowRight size={16} />
+                </Link>
+              </Button>
+              <Link to="/about" className="text-link">
+                Discover our story <ArrowUpRight size={16} />
               </Link>
-            </Button>
+            </div>
           </div>
-        </div>
-      </section>
-
-      <section className="story-band">
-        <img
-          src={getImgSrc(rose)}
-          alt="Rose-coloured saree with intricate golden weaving"
-          loading="lazy"
-          decoding="async"
-          width="768"
-          height="1024"
-          className="story-photo"
-          style={{ objectPosition: 'center 0%' }}
-        />
-        <div className="story-copy">
-          <span className="eyebrow">More than a saree</span>
-          <h2>
-            A little heritage.
-            <br />
-            A lot of you.
-          </h2>
-          <p>
-            There's something special about a saree. The way it moves, the memories it holds, the
-            confidence it brings. At Bamas, we celebrate that connection — between tradition and the
-            woman you are today.
-          </p>
-          <Link to="/about" className="text-link">
-            Discover our story <ArrowUpRight size={16} />
-          </Link>
         </div>
       </section>
 

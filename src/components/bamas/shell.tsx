@@ -39,8 +39,8 @@ const nav = [
 
 export function SiteHeader() {
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
-  const [cartCount, setCartCount] = useState(() => cart.getCount());
-  const { user } = useCustomer();
+  const [cartCount, setCartCount] = useState(0);
+  const { user, ready } = useCustomer();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -48,6 +48,7 @@ export function SiteHeader() {
     const handleCartUpdate = () => {
       setCartCount(cart.getCount());
     };
+    handleCartUpdate();
     window.addEventListener('bamas_cart_updated', handleCartUpdate);
     return () => {
       window.removeEventListener('bamas_cart_updated', handleCartUpdate);
@@ -119,8 +120,8 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="header-actions">
-          <NotificationBell isAdmin={user?.role === 'admin'} />
-          {user?.role === 'admin' && (
+          <NotificationBell isAdmin={Boolean(ready && user?.role === 'admin')} />
+          {ready && user?.role === 'admin' && (
             <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex" style={{ borderColor: '#d4af37', color: '#092330', background: 'rgba(212, 175, 55, 0.08)', fontWeight: 600 }}>
               <Link to="/admin">
                 <ShieldCheck size={14} style={{ marginRight: '4px', color: '#d4af37' }} /> Admin Portal

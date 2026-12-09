@@ -116,7 +116,7 @@ export default function ContactPage() {
   };
 
   return (
-    <main style={{ background: 'var(--background)', color: 'var(--foreground)' }}>
+    <main style={{ background: 'var(--background)', color: 'var(--foreground)', overflowX: 'hidden', width: '100%' }}>
       {/* Hero Header */}
       <section
         style={{
@@ -193,11 +193,11 @@ export default function ContactPage() {
 
       {/* 4 Luxury Contact Cards */}
       {/* Luxury Contact Cards */}
-      <section style={{ maxWidth: '1280px', margin: '-40px auto 60px', padding: '0 24px', position: 'relative', zIndex: 10 }}>
+      <section style={{ maxWidth: '1280px', margin: '-40px auto 60px', padding: '0 16px', position: 'relative', zIndex: 10 }}>
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
             gap: '20px',
           }}
         >
@@ -357,11 +357,11 @@ export default function ContactPage() {
       </section>
 
       {/* Main Form and Editorial Grid */}
-      <section style={{ maxWidth: '1280px', margin: '0 auto 80px', padding: '0 24px' }}>
+      <section style={{ maxWidth: '1280px', margin: '0 auto 80px', padding: '0 16px' }}>
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
             gap: '40px',
             alignItems: 'start',
           }}
@@ -891,10 +891,10 @@ export default function ContactPage() {
                 background: 'var(--card)',
                 border: '1px solid var(--border)',
                 borderRadius: '12px',
-                padding: '24px',
+                padding: '20px',
                 display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: '20px',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))',
+                gap: '16px',
               }}
             >
               <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
@@ -924,18 +924,19 @@ export default function ContactPage() {
                 background: 'linear-gradient(135deg, rgba(212, 175, 55, 0.12) 0%, rgba(6, 24, 33, 0.05) 100%)',
                 border: '1px solid rgba(212, 175, 55, 0.35)',
                 borderRadius: '12px',
-                padding: '20px 24px',
+                padding: '18px 20px',
                 display: 'flex',
+                flexWrap: 'wrap',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: '16px',
+                gap: '12px',
               }}
             >
-              <div>
+              <div style={{ minWidth: 0, flex: '1 1 200px' }}>
                 <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--gold)', display: 'block' }}>
                   Need Direct Support?
                 </span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--foreground)' }}>
+                <span style={{ fontSize: '0.92rem', fontWeight: 700, color: 'var(--foreground)', overflowWrap: 'anywhere' }}>
                   Email: support@bamascollections.com
                 </span>
               </div>
