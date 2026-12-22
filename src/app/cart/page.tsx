@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { Link, useNavigate } from '@/lib/router-shim';
 import { useState, useEffect } from 'react';
 import {

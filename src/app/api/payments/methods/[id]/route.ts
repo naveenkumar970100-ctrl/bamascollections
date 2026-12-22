@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import { PaymentMethod } from '@/models/PaymentMethod';
 import { getAuthUser } from '@/lib/auth';
+import { ensureCloudinaryUrl } from '@/lib/cloudinary';
 
 export async function PUT(
   req: NextRequest,
@@ -16,6 +17,10 @@ export async function PUT(
 
     const { id } = await params;
     const body = await req.json();
+
+    if (body.qrCodeUrl) {
+      body.qrCodeUrl = await ensureCloudinaryUrl(body.qrCodeUrl, 'bamascollections/payments');
+    }
 
     if (body.isActive) {
       await PaymentMethod.updateMany({ _id: { $ne: id } }, { isActive: false });

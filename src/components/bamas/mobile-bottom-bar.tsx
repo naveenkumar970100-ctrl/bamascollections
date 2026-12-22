@@ -10,7 +10,28 @@ import { useCustomer } from './auth-context';
 import { api } from '@/lib/api';
 
 export function MobileBottomBar() {
-  const { user } = useCustomer();
+  const { user: contextUser } = useCustomer();
+  const [localUser, setLocalUser] = useState<any>(null);
+
+  useEffect(() => {
+    const syncUser = () => {
+      try {
+        const stored = localStorage.getItem('bamas_user');
+        setLocalUser(stored ? JSON.parse(stored) : null);
+      } catch {
+        setLocalUser(null);
+      }
+    };
+    syncUser();
+    window.addEventListener('bamas_auth_changed', syncUser);
+    window.addEventListener('storage', syncUser);
+    return () => {
+      window.removeEventListener('bamas_auth_changed', syncUser);
+      window.removeEventListener('storage', syncUser);
+    };
+  }, []);
+
+  const user = contextUser || localUser;
   const routerState = useRouterState();
   const pathname = routerState.location.pathname;
 
@@ -55,6 +76,10 @@ export function MobileBottomBar() {
         bottom: 0,
         left: 0,
         right: 0,
+        width: '100%',
+        maxWidth: '100vw',
+        boxSizing: 'border-box',
+        overflow: 'hidden',
         height: '64px',
         background: 'rgba(255, 255, 255, 0.96)',
         backdropFilter: 'blur(16px)',
@@ -62,7 +87,7 @@ export function MobileBottomBar() {
         borderTop: '1px solid rgba(212, 175, 55, 0.35)',
         boxShadow: '0 -4px 20px rgba(9, 35, 48, 0.08)',
         display: 'grid',
-        gridTemplateColumns: 'repeat(4, 1fr)',
+        gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
         alignItems: 'center',
         zIndex: 899,
         fontFamily: 'Manrope, sans-serif',
