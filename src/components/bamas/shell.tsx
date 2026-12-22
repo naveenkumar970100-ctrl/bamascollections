@@ -39,29 +39,8 @@ const nav = [
 
 export function SiteHeader() {
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
-  const [cartCount, setCartCount] = useState(() => cart.getCount());
-  const { user: contextUser } = useCustomer();
-  const [localUser, setLocalUser] = useState<any>(null);
-
-  useEffect(() => {
-    const syncUser = () => {
-      try {
-        const stored = localStorage.getItem('bamas_user');
-        setLocalUser(stored ? JSON.parse(stored) : null);
-      } catch {
-        setLocalUser(null);
-      }
-    };
-    syncUser();
-    window.addEventListener('bamas_auth_changed', syncUser);
-    window.addEventListener('storage', syncUser);
-    return () => {
-      window.removeEventListener('bamas_auth_changed', syncUser);
-      window.removeEventListener('storage', syncUser);
-    };
-  }, []);
-
-  const user = contextUser || localUser;
+  const [cartCount, setCartCount] = useState(0);
+  const { user, ready } = useCustomer();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -69,6 +48,7 @@ export function SiteHeader() {
     const handleCartUpdate = () => {
       setCartCount(cart.getCount());
     };
+    handleCartUpdate();
     window.addEventListener('bamas_cart_updated', handleCartUpdate);
     return () => {
       window.removeEventListener('bamas_cart_updated', handleCartUpdate);
@@ -78,14 +58,12 @@ export function SiteHeader() {
   const { data: configResp } = useQuery({
     queryKey: ['siteConfig'],
     queryFn: () => api.siteConfig.get(),
-    staleTime: 0,
-    refetchOnMount: 'always',
+    staleTime: 1000 * 15,
     refetchOnWindowFocus: true,
     retry: 1,
   });
 
   const logoSrc = configResp?.data?.logoUrl || bamasLogo;
-  const brandName = configResp?.data?.brandName || 'Bamas Collection';
 
   async function signOut() {
     api.auth.logout();
@@ -114,8 +92,6 @@ export function SiteHeader() {
             alt="Bamas Collection"
             width="50"
             height="50"
-            loading="eager"
-            decoding="async"
             onError={(e) => {
               e.currentTarget.src = typeof bamasLogo === 'string' ? bamasLogo : (bamasLogo as any)?.src || '';
             }}
@@ -144,8 +120,8 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="header-actions">
-          <NotificationBell isAdmin={user?.role === 'admin'} />
-          {user?.role === 'admin' && (
+          <NotificationBell isAdmin={Boolean(ready && user?.role === 'admin')} />
+          {ready && user?.role === 'admin' && (
             <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex" style={{ borderColor: '#d4af37', color: '#092330', background: 'rgba(212, 175, 55, 0.08)', fontWeight: 600 }}>
               <Link to="/admin">
                 <ShieldCheck size={14} style={{ marginRight: '4px', color: '#d4af37' }} /> Admin Portal
@@ -210,8 +186,7 @@ export function SiteFooter() {
   const { data: configResp } = useQuery({
     queryKey: ['siteConfig'],
     queryFn: () => api.siteConfig.get(),
-    staleTime: 0,
-    refetchOnMount: 'always',
+    staleTime: 1000 * 15,
     refetchOnWindowFocus: true,
     retry: 1,
   });
@@ -222,9 +197,6 @@ export function SiteFooter() {
 
   const logoSrc = configResp?.data?.logoUrl || bamasLogo;
   const brandName = configResp?.data?.brandName || 'Bamas Collection';
-  const contactEmail = configResp?.data?.contactEmail || 'support@bamascollections.com';
-  const contactPhone = configResp?.data?.contactPhone || '+91 98765 43210';
-  const tagline = configResp?.data?.tagline || 'Timeless Sarees. Modern You.';
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -248,8 +220,6 @@ export function SiteFooter() {
               alt={brandName}
               width="44"
               height="44"
-              loading="lazy"
-              decoding="async"
               onError={(e) => {
                 e.currentTarget.src = typeof bamasLogo === 'string' ? bamasLogo : (bamasLogo as any)?.src || '';
               }}
@@ -266,11 +236,11 @@ export function SiteFooter() {
           <div className="footer-contact-info">
             <div className="footer-contact-row">
               <Mail size={15} className="footer-contact-icon" />
-              <span>{contactEmail}</span>
+              <span>concierge@bamascollections.com</span>
             </div>
             <div className="footer-contact-row">
               <Phone size={15} className="footer-contact-icon" />
-              <span>{contactPhone}</span>
+              <span>+91 98765 43210</span>
             </div>
           </div>
         </div>
@@ -355,7 +325,7 @@ export function SiteFooter() {
           )}
 
           <a
-            href={`mailto:${contactEmail}`}
+            href="mailto:support@bamascollections.com"
             className="footer-support-btn"
             style={{
               background: 'linear-gradient(135deg, #092330 0%, #163e52 100%)',

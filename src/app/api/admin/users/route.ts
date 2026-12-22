@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const users = await User.find(query).sort({ createdAt: -1 });
+    const users = await User.find(query).sort({ createdAt: -1 }).lean();
 
     return jsonResponse({
       data: users.map((u) => ({

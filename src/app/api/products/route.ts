@@ -2,7 +2,8 @@ import { NextRequest } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Product from '@/models/Product';
 import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
-import { ensureCloudinaryUrl, ensureCloudinaryUrls } from '@/lib/cloudinary';
+import { escapeRegex } from '@/lib/security';
+import { emitRealtime } from '@/lib/realtime-bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,10 +23,11 @@ export async function GET(req: NextRequest) {
     }
 
     if (keyword) {
+      const safeKeyword = escapeRegex(keyword);
       query.$or = [
-        { name: { $regex: keyword, $options: 'i' } },
-        { detail: { $regex: keyword, $options: 'i' } },
-        { fabric: { $regex: keyword, $options: 'i' } },
+        { name: { $regex: safeKeyword, $options: 'i' } },
+        { detail: { $regex: safeKeyword, $options: 'i' } },
+        { fabric: { $regex: safeKeyword, $options: 'i' } },
       ];
     }
 
@@ -34,13 +36,22 @@ export async function GET(req: NextRequest) {
     else if (sort === 'price-desc') sortOptions = { price: -1 };
     else if (sort === 'name-asc') sortOptions = { name: 1 };
 
-    const products = await Product.find(query).sort(sortOptions);
+    const products = await Product.find(query).sort(sortOptions).lean();
 
-    return jsonResponse({
-      data: products,
-      count: products.length,
-      message: `Found ${products.length} product(s)`,
-    });
+    return Response.json(
+      {
+        success: true,
+        data: products,
+        count: products.length,
+        message: `Found ${products.length} product(s)`,
+      },
+      {
+        status: 200,
+        headers: {
+          'Cache-Control': 'no-store, max-age=0',
+        },
+      }
+    );
   } catch (error: any) {
     return errorResponse(error.message, 500);
   }
@@ -55,17 +66,8 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    if (body.image) {
-      body.image = await ensureCloudinaryUrl(body.image, 'bamascollections/products');
-    }
-    if (Array.isArray(body.images)) {
-      body.images = await ensureCloudinaryUrls(body.images, 'bamascollections/products');
-    }
-    if (!body.image && body.images?.length > 0) {
-      body.image = body.images[0];
-    }
-
     const product = await Product.create(body);
+    emitRealtime('product:updated', product);
 
     return jsonResponse({
       data: product,

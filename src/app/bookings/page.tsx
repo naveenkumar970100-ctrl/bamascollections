@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { Link, useNavigate } from '@/lib/router-shim';
 import { useState, useEffect } from 'react';
 import {
@@ -442,7 +442,7 @@ export default function BookingsPage() {
                         <span>{order.paymentMethod || 'UPI / QR Code'}</span>
                         {(order.paymentProofUrl || order.paymentResult?.screenshotUrl) && (
                           <span style={{ fontSize: '0.64rem', color: '#047857', background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '1px 5px', borderRadius: '4px', fontWeight: 700 }}>
-                            Proof Attached
+                            📸 Proof Attached
                           </span>
                         )}
                         <span>·</span>

@@ -1,38 +1,29 @@
 'use client';
 
-import React, { useState, useEffect, ReactNode } from 'react';
-import { usePathname } from 'next/navigation';
+import React, { ReactNode, useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { SiteHeader, SiteFooter } from '@/components/bamas/shell';
 import { MobileBottomBar } from '@/components/bamas/mobile-bottom-bar';
 import { useCustomer } from '@/components/bamas/auth-context';
 
 export function ClientLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { user: contextUser } = useCustomer();
-  const [localUser, setLocalUser] = useState<any>(null);
-
-  useEffect(() => {
-    const syncUser = () => {
-      try {
-        const stored = localStorage.getItem('bamas_user');
-        setLocalUser(stored ? JSON.parse(stored) : null);
-      } catch {
-        setLocalUser(null);
-      }
-    };
-    syncUser();
-    window.addEventListener('bamas_auth_changed', syncUser);
-    window.addEventListener('storage', syncUser);
-    return () => {
-      window.removeEventListener('bamas_auth_changed', syncUser);
-      window.removeEventListener('storage', syncUser);
-    };
-  }, []);
-
-  const user = contextUser || localUser;
+  const router = useRouter();
+  const { user, ready } = useCustomer();
 
   const isAdminRoute = pathname?.startsWith('/admin');
   const isAdminUser = user?.role === 'admin';
+
+  useEffect(() => {
+    if (ready && isAdminUser && !isAdminRoute) {
+      router.replace('/admin');
+    }
+  }, [ready, isAdminUser, isAdminRoute, router]);
+
+  if (isAdminUser && !isAdminRoute) {
+    return null;
+  }
+
   const isAuthRoute =
     !user &&
     (pathname === '/login' ||
@@ -42,12 +33,12 @@ export function ClientLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
-      {!isAdminRoute && !isAdminUser && <SiteHeader />}
-      <div className={!isAdminRoute && !isAdminUser ? 'flex-1 customer-main-content' : 'flex-1'}>
+      {!isAdminRoute && !isAuthRoute && <SiteHeader />}
+      <div className={!isAdminRoute && !isAuthRoute ? 'flex-1 customer-main-content' : 'flex-1'}>
         {children}
       </div>
-      {!isAdminRoute && !isAdminUser && <MobileBottomBar />}
-      {!isAdminRoute && !isAdminUser && !isAuthRoute && !isProfileRoute && <SiteFooter />}
+      {!isAdminRoute && !isAuthRoute && <MobileBottomBar />}
+      {!isAdminRoute && !isAuthRoute && !isProfileRoute && <SiteFooter />}
     </div>
   );
 }

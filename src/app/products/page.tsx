@@ -1,14 +1,15 @@
-'use client';
+﻿'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Sparkles, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Pieces } from '@/components/bamas/pieces';
 import { SareeDetailFullPage } from '@/components/bamas/saree-detail-full-page';
 import { BookingCheckout } from '@/components/bamas/booking-checkout';
+import { useCustomer } from '@/components/bamas/auth-context';
 import { pageHead } from '@/lib/page-head';
 import { api } from '@/lib/api';
-import { collection } from '@/lib/collection';
 import hero from '@/assets/saree-hero.jpg';
 import rose from '@/assets/rose-saree.jpg';
 import ivory from '@/assets/ivory-saree.jpg';
@@ -88,17 +89,35 @@ function mapProductItem(p: any) {
 
 
 export default function ProductsPage() {
+  return (
+    <Suspense fallback={null}>
+      <ProductsPageInner />
+    </Suspense>
+  );
+}
+
+function ProductsPageInner() {
+  const { user, ready } = useCustomer();
+  const searchParams = useSearchParams();
   const [selectedSaree, setSelectedSaree] = useState<any | null>(null);
   const [checkoutSaree, setCheckoutSaree] = useState<any | null>(null);
-  const [category, setCategory] = useState('All');
+  const [category, setCategory] = useState(() => searchParams?.get('category') || 'All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [allProducts, setAllProducts] = useState<any[]>(() => collection);
-  const [products, setProducts] = useState<any[]>(() => collection.map(mapProductItem));
+  const [allProducts, setAllProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<any[]>([]);
   const [isLive, setIsLive] = useState(false);
+
+  useEffect(() => {
+    const catParam = searchParams?.get('category');
+    if (catParam) {
+      setCategory(catParam);
+    }
+  }, [searchParams]);
 
   // Check if a saree was selected from home or auto-checkout resumed after login
   useEffect(() => {
     try {
+
       const autoCheckoutStr = sessionStorage.getItem('bamas_auto_checkout_saree');
       if (autoCheckoutStr) {
         const autoCheckout = JSON.parse(autoCheckoutStr);
@@ -121,32 +140,22 @@ export default function ProductsPage() {
     } catch {}
   }, []);
 
-  // Fetch all live products on mount and when category changes
+  // Fetch all products once from database and filter client-side for instant category switching
   useEffect(() => {
     let active = true;
     api.products
-      .getAll(category !== 'All' ? { category } : {})
+      .getAll()
       .then((res) => {
         if (!active) return;
-        if (res.data && res.data.length > 0) {
-          const mapped = res.data.map(mapProductItem);
-          setProducts(mapped);
-          setIsLive(true);
-        } else {
-          const fallback =
-            category === 'All'
-              ? collection
-              : collection.filter((c) => c.category.toLowerCase() === category.toLowerCase());
-          setProducts(fallback.map(mapProductItem));
-        }
+        const list = res.data || [];
+        setAllProducts(list);
+        setProducts(list.map(mapProductItem));
+        setIsLive(true);
       })
       .catch(() => {
         if (active) {
-          const fallback =
-            category === 'All'
-              ? collection
-              : collection.filter((c) => c.category.toLowerCase() === category.toLowerCase());
-          setProducts(fallback.map(mapProductItem));
+          setAllProducts([]);
+          setProducts([]);
           setIsLive(false);
         }
       });
@@ -154,18 +163,6 @@ export default function ProductsPage() {
     return () => {
       active = false;
     };
-  }, [category]);
-
-  // Also fetch all once to compute dynamic categories
-  useEffect(() => {
-    api.products
-      .getAll()
-      .then((res) => {
-        if (res.data && res.data.length > 0) {
-          setAllProducts(res.data);
-        }
-      })
-      .catch(() => {});
   }, []);
 
   // ⚡ Real-Time WebSocket Synchronization for catalog & inventory
@@ -270,6 +267,11 @@ export default function ProductsPage() {
   };
 
   const items = products.filter((p) => {
+    if (category !== 'All') {
+      const pCat = (p.category || '').toLowerCase();
+      const qCat = category.toLowerCase();
+      if (!pCat.includes(qCat) && !qCat.includes(pCat)) return false;
+    }
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase().trim();
     const name = (p.name || '').toLowerCase();
@@ -316,213 +318,235 @@ export default function ProductsPage() {
   }
 
   return (
-    <main className="collections-page">
-      <div className="page-title collections-header reveal">
-        <span className="eyebrow collections-eyebrow">A story in every drape</span>
-        <h1 className="collections-title">The Bamas Collection</h1>
-        <p className="collections-desc">
-          Heritage-inspired details. Modern silhouettes.
-          <br className="collections-desc-br" />
-          Explore handcrafted sarees designed for your memorable moments.
-        </p>
+    <main
+      style={{
+        background: '#ffffff',
+        minHeight: '70vh',
+        maxWidth: '1240px',
+        margin: '0 auto',
+        padding: '1rem 1rem 3rem',
+        overflowX: 'hidden',
+      }}
+    >
+      {/* Clean Compact Header */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'baseline',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '0.5rem',
+          marginBottom: '1rem',
+        }}
+      >
+        <h1
+          style={{
+            margin: 0,
+            fontFamily: 'Cormorant Garamond, serif',
+            fontSize: 'clamp(1.65rem, 3.5vw, 2.25rem)',
+            fontWeight: 600,
+            color: '#092330',
+          }}
+        >
+          {category === 'All' ? 'Collections' : `${category} Collection`}
+        </h1>
+        <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 500 }}>
+          {items.length} {items.length === 1 ? 'piece' : 'pieces'}
+        </span>
       </div>
-      <section className="section-wrap collections-section">
-        {/* Luxury Collection Search Bar */}
-        <div className="collections-search-bar">
-          <div
-            className="collections-search-box"
-            style={{
-              position: 'relative',
-              display: 'flex',
-              alignItems: 'center',
-              background: '#ffffff',
-              borderRadius: '9999px',
-              border: '1.5px solid rgba(212, 175, 55, 0.45)',
-              boxShadow: '0 4px 18px rgba(9, 35, 48, 0.05)',
-              padding: '0.45rem 1rem 0.45rem 1.15rem',
-              transition: 'all 0.25s ease',
-            }}
-          >
-            <Search size={18} style={{ color: '#d4af37', flexShrink: 0, marginRight: '0.65rem' }} />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search sarees by name, fabric, or color..."
-              style={{
-                width: '100%',
-                border: 'none',
-                outline: 'none',
-                background: 'transparent',
-                fontSize: '0.9rem',
-                color: '#092330',
-                fontFamily: 'inherit',
-              }}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                style={{
-                  background: 'rgba(0, 0, 0, 0.06)',
-                  border: 'none',
-                  borderRadius: '50%',
-                  width: '22px',
-                  height: '22px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  color: '#64748b',
-                  flexShrink: 0,
-                  marginLeft: '0.5rem',
-                  transition: 'background 0.2s',
-                }}
-                title="Clear search"
-              >
-                <X size={13} />
-              </button>
-            )}
-          </div>
 
-          {searchQuery.trim() && (
-            <div
+      {/* Simple Search Bar */}
+      <div style={{ marginBottom: '0.9rem' }}>
+        <div
+          style={{
+            position: 'relative',
+            display: 'flex',
+            alignItems: 'center',
+            background: '#f8fafc',
+            borderRadius: '10px',
+            border: '1px solid #e2e8f0',
+            padding: '0.55rem 0.85rem',
+            maxWidth: '480px',
+          }}
+        >
+          <Search size={16} style={{ color: '#64748b', flexShrink: 0, marginRight: '0.6rem' }} />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search sarees by name, fabric, or color..."
+            style={{
+              width: '100%',
+              border: 'none',
+              outline: 'none',
+              background: 'transparent',
+              fontSize: '0.88rem',
+              color: '#092330',
+              fontFamily: 'inherit',
+            }}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
               style={{
+                background: '#e2e8f0',
+                border: 'none',
+                borderRadius: '50%',
+                width: '20px',
+                height: '20px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '0.5rem',
-                marginTop: '0.65rem',
-                fontSize: '0.82rem',
-                color: '#64748b',
+                cursor: 'pointer',
+                color: '#475569',
+                flexShrink: 0,
+                marginLeft: '0.5rem',
               }}
+              title="Clear search"
             >
-              <span>
-                Found <strong style={{ color: '#092330' }}>{items.length}</strong> {items.length === 1 ? 'saree' : 'sarees'} matching &ldquo;<span style={{ color: '#d4af37', fontWeight: 600 }}>{searchQuery}</span>&rdquo;
-              </span>
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#dc2626',
-                  fontSize: '0.78rem',
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                  fontWeight: 600,
-                  padding: 0,
-                }}
-              >
-                Clear
-              </button>
-            </div>
+              <X size={12} />
+            </button>
           )}
         </div>
+      </div>
 
-        <div className="catalog-toolbar collections-toolbar">
-          <div className="category-filter-rail" role="tablist" aria-label="Collection filters">
-            {availableCategories.map((c, cIdx) => {
-              const isActive = category === c;
-              const count = getCategoryCount(c);
-              return (
-                <button
-                  key={`prod-cat-${c || cIdx}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setCategory(c)}
-                  className={`category-pill-btn ${isActive ? 'active' : ''}`}
-                >
-                  {isActive && <Sparkles size={12} className="category-pill-sparkle" />}
-                  <span>{c === 'All' ? 'All Sarees' : c}</span>
-                  <span className="category-pill-count">{count}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        {items.length > 0 ? (
-          <Pieces
-            items={items}
-            onSelectPiece={(piece) => {
-              setSelectedSaree(piece);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onBuyNow={(piece) => {
-              setCheckoutSaree(piece);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
-        ) : (
-          <div
-            style={{
-              padding: '4rem 1.5rem',
-              textAlign: 'center',
-              background: '#ffffff',
-              borderRadius: '12px',
-              border: '1px solid rgba(212, 175, 55, 0.25)',
-              margin: '1.5rem 0',
-              boxShadow: '0 4px 20px rgba(9, 35, 48, 0.04)',
-            }}
-          >
-            <span className="eyebrow" style={{ color: 'var(--gold)', marginBottom: '0.5rem' }}>
-              Collection Catalog
-            </span>
-            <h3
+      {/* Clean Category Filter Strip */}
+      <div
+        role="tablist"
+        aria-label="Collection filters"
+        style={{
+          display: 'flex',
+          gap: '0.5rem',
+          overflowX: 'auto',
+          WebkitOverflowScrolling: 'touch',
+          paddingBottom: '0.5rem',
+          marginBottom: '1.25rem',
+          scrollbarWidth: 'none',
+        }}
+      >
+        {availableCategories.map((c, cIdx) => {
+          const isActive = category === c;
+          const count = getCategoryCount(c);
+          return (
+            <button
+              key={`prod-cat-${c || cIdx}`}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setCategory(c)}
               style={{
-                fontSize: '1.85rem',
-                margin: '0.5rem 0',
-                fontFamily: 'Cormorant Garamond, serif',
-                color: 'var(--foreground)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                padding: '0.45rem 0.85rem',
+                borderRadius: '999px',
+                border: isActive ? '1px solid #092330' : '1px solid #e2e8f0',
+                background: isActive ? '#092330' : '#ffffff',
+                color: isActive ? '#ffffff' : '#475569',
+                fontSize: '0.8rem',
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+                cursor: 'pointer',
               }}
             >
-              {searchQuery ? `No Sarees Found Matching "${searchQuery}"` : 'No Sarees in this Selection'}
-            </h3>
-            <p
-              style={{
-                maxWidth: '480px',
-                margin: '0.5rem auto 1.5rem',
-                color: 'var(--muted-foreground)',
-                fontSize: '0.95rem',
-                lineHeight: '1.6',
-              }}
-            >
-              {searchQuery
-                ? 'Try searching with a different color, fabric, or design name, or clear the search to view all available heirlooms.'
-                : 'All collections are dynamically populated from the database. When the administration team adds sarees to this category, they will instantly appear here.'}
-            </p>
-            {searchQuery ? (
-              <Button
-                type="button"
-                onClick={() => setSearchQuery('')}
+              <span>{c === 'All' ? 'All' : c}</span>
+              <span
                 style={{
-                  background: 'linear-gradient(135deg, #092330 0%, #10384c 100%)',
-                  color: '#ffffff',
-                  border: '1px solid #d4af37',
-                  borderRadius: '8px',
-                  padding: '0.55rem 1.4rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
+                  fontSize: '0.7rem',
+                  opacity: isActive ? 0.85 : 0.7,
                 }}
               >
-                <X size={15} />
-                <span>Clear Search & View All</span>
-              </Button>
-            ) : (
-              <a href="/admin" className="text-link" style={{ fontSize: '0.9rem' }}>
-                Open Admin Portal &rarr;
-              </a>
-            )}
-          </div>
-        )}
-        <p className="catalog-note">
-          Bamas Signature Collection · Pure handloom silk, authentic gold zari and bespoke drape consultation.
-        </p>
-      </section>
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Product Grid or Empty State */}
+      {items.length > 0 ? (
+        <Pieces
+          items={items}
+          onSelectPiece={(piece) => {
+            setSelectedSaree(piece);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onBuyNow={(piece) => {
+            setCheckoutSaree(piece);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
+      ) : (
+        <div
+          style={{
+            padding: '3rem 1.25rem',
+            textAlign: 'center',
+            background: '#f8fafc',
+            borderRadius: '12px',
+            border: '1px solid #e2e8f0',
+            margin: '1rem 0',
+          }}
+        >
+          <h3
+            style={{
+              fontSize: '1.35rem',
+              margin: '0 0 0.4rem',
+              fontFamily: 'Cormorant Garamond, serif',
+              color: '#092330',
+            }}
+          >
+            {searchQuery ? `No sarees matching "${searchQuery}"` : 'No sarees in this category'}
+          </h3>
+          <p
+            style={{
+              maxWidth: '420px',
+              margin: '0 auto 1.25rem',
+              color: '#64748b',
+              fontSize: '0.88rem',
+              lineHeight: 1.5,
+            }}
+          >
+            {searchQuery
+              ? 'Try another color, fabric, or name.'
+              : 'Browse other categories or check back soon.'}
+          </p>
+          {searchQuery ? (
+            <Button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              style={{
+                background: '#092330',
+                color: '#ffffff',
+                borderRadius: '8px',
+                padding: '0.5rem 1.25rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              Clear Search
+            </Button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCategory('All')}
+              style={{
+                background: '#092330',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '0.55rem 1.25rem',
+                fontSize: '0.84rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              View All Sarees
+            </button>
+          )}
+        </div>
+      )}
     </main>
   );
 }

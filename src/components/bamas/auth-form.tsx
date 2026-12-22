@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from '@/lib/router-shim';
 import {
+  ArrowLeft,
   ArrowRight,
   Eye,
   EyeOff,
@@ -33,7 +34,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { ReviewModal } from './review-modal';
 import { supabase } from '@/integrations/supabase/client';
-import { lovable } from '@/integrations/lovable';
 import {
   validateName,
   validateEmail,
@@ -99,7 +99,7 @@ export function AuthForm({
   inProfileCard?: boolean;
   onAuthSuccess?: (user: any) => void;
 }) {
-  const { user, ready } = useCustomer();
+  const { user, ready, logout } = useCustomer();
   const navigate = useNavigate();
 
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'reset'>(mode);
@@ -159,9 +159,9 @@ export function AuthForm({
           const pending = JSON.parse(pendingBookingStr);
           sessionStorage.removeItem('bamas_pending_booking');
           sessionStorage.setItem('bamas_auto_checkout_saree', JSON.stringify(pending));
-          setMessage('Signed in successfully! Returning to complete your saree booking...');
+          setMessage('Account verified! Redirecting back to your payment page...');
           setTimeout(() => {
-            window.location.href = pending.origin || '/products';
+            window.location.href = pending.origin || '/';
           }, 500);
           return;
         } catch {}
@@ -376,15 +376,24 @@ export function AuthForm({
 
   async function handleSignOut() {
     api.auth.logout();
+    logout?.();
+    setMessage('');
+    setError('');
     try {
       await supabase.auth.signOut();
     } catch {}
     window.dispatchEvent(new Event('bamas_auth_changed'));
-    navigate({ to: '/login' });
+    navigate({ to: '/login', replace: true });
   }
 
   const account = Boolean(user) && authMode !== 'reset';
   const isAdmin = user?.role === 'admin';
+
+  useEffect(() => {
+    if (isAdmin && !inProfileCard && authMode !== 'reset') {
+      navigate({ to: '/admin', replace: true });
+    }
+  }, [isAdmin, inProfileCard, authMode, navigate]);
 
   // Patron Dashboard Tabs
   const [activeTab, setActiveTab] = useState<'bookings' | 'profile' | 'address' | 'perks'>('bookings');
@@ -997,7 +1006,7 @@ export function AuthForm({
                                     flexShrink: 0,
                                   }}
                                   onError={(e) => {
-                                    e.currentTarget.src = ivory;
+                                    e.currentTarget.src = toSrc(ivory);
                                   }}
                                 />
                                 <div style={{ minWidth: 0 }}>
@@ -1675,16 +1684,41 @@ export function AuthForm({
       className="auth-redesigned-page"
       style={{
         width: '100%',
-        minHeight: inProfileCard ? 'auto' : 'calc(100vh - 80px)',
+        minHeight: inProfileCard ? 'auto' : '100vh',
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: inProfileCard ? '0' : '2.5rem 1rem calc(80px + env(safe-area-inset-bottom, 16px))',
+        padding: inProfileCard ? '0' : '1.25rem 1rem 2rem',
         background: '#ffffff',
         boxSizing: 'border-box',
         fontFamily: 'Manrope, sans-serif',
+        position: 'relative',
       }}
     >
+      {!inProfileCard && (
+        <div style={{ width: '100%', maxWidth: '720px', marginBottom: '0.75rem' }}>
+          <Link
+            to="/"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              padding: '0.42rem 0.85rem',
+              borderRadius: '999px',
+              border: '1px solid #e2e8f0',
+              background: '#f8fafc',
+              color: '#092330',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              textDecoration: 'none',
+            }}
+          >
+            <ArrowLeft size={14} />
+            <span>Back to Home</span>
+          </Link>
+        </div>
+      )}
       <style>{`
         .bamas-ref-container {
           display: flex;
@@ -1692,10 +1726,10 @@ export function AuthForm({
           align-items: center;
           justify-content: center;
           width: 100%;
-          max-width: 960px;
+          max-width: 720px;
           margin: 0 auto;
-          gap: 2.25rem;
-          padding: 1.5rem 1rem;
+          gap: 1rem;
+          padding: 0.5rem;
           box-sizing: border-box;
         }
         @media (min-width: 768px) {
@@ -1703,17 +1737,17 @@ export function AuthForm({
             flex-direction: row;
             align-items: center;
             justify-content: center;
-            gap: 5rem;
-            padding: 3rem 2rem;
+            gap: 2.75rem;
+            padding: 1.5rem;
           }
         }
         .bamas-ref-logo-badge {
-          width: 140px;
-          height: 140px;
+          width: 64px;
+          height: 64px;
           border-radius: 50%;
           overflow: hidden;
-          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
-          border: 2px solid #eef2f6;
+          box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+          border: 1.5px solid #e2e8f0;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -1721,18 +1755,18 @@ export function AuthForm({
         }
         @media (min-width: 768px) {
           .bamas-ref-logo-badge {
-            width: 220px;
-            height: 220px;
+            width: 112px;
+            height: 112px;
           }
         }
         .bamas-ref-input {
           width: 100%;
-          height: 48px;
-          background: #f0f4f9;
-          border: 1px solid #d0dbe7;
-          border-radius: 10px;
-          padding: 0 1rem;
-          font-size: 0.95rem;
+          height: 42px;
+          background: #f8fafc;
+          border: 1px solid #cbd5e1;
+          border-radius: 8px;
+          padding: 0 0.85rem;
+          font-size: 0.88rem;
           color: #0f172a;
           outline: none;
           box-sizing: border-box;
@@ -1741,13 +1775,13 @@ export function AuthForm({
         }
         .bamas-ref-input:focus {
           background: #ffffff !important;
-          border-color: #1e6b38 !important;
-          box-shadow: 0 0 0 3px rgba(30, 107, 56, 0.15) !important;
+          border-color: #092330 !important;
+          box-shadow: 0 0 0 2px rgba(9, 35, 48, 0.1) !important;
         }
       `}</style>
 
       <div className="bamas-ref-container">
-        {/* Left Column: Brand Emblem & Tracking Subtitle */}
+        {/* Left Column: Compact Brand Emblem */}
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <div className="bamas-ref-logo-badge">
             <img
@@ -1761,29 +1795,16 @@ export function AuthForm({
               }}
             />
           </div>
-          <p
-            style={{
-              margin: '1.25rem 0 0',
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              letterSpacing: '0.18em',
-              color: '#1e6b38',
-              textTransform: 'uppercase',
-              textAlign: 'center',
-            }}
-          >
-            BAMAS COLLECTION
-          </p>
         </div>
 
-        {/* Right Column: Clean Form Layout */}
-        <div style={{ width: '100%', maxWidth: '420px', boxSizing: 'border-box' }}>
+        {/* Right Column: Compact Form Layout */}
+        <div style={{ width: '100%', maxWidth: '360px', boxSizing: 'border-box' }}>
           <h1
             style={{
-              margin: '0 0 0.45rem',
-              fontSize: '2.15rem',
+              margin: '0 0 0.3rem',
+              fontSize: '1.55rem',
               fontWeight: 700,
-              color: '#0f1e36',
+              color: '#092330',
               letterSpacing: '-0.02em',
               lineHeight: 1.2,
             }}
@@ -1799,10 +1820,10 @@ export function AuthForm({
 
           <p
             style={{
-              margin: '0 0 1.75rem',
-              fontSize: '0.95rem',
+              margin: '0 0 1.15rem',
+              fontSize: '0.84rem',
               color: '#64748b',
-              lineHeight: 1.5,
+              lineHeight: 1.45,
             }}
           >
             {authMode === 'reset'
@@ -1892,17 +1913,17 @@ export function AuthForm({
           )}
 
           <form onSubmit={submit}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
               {/* Full Name for Register Mode */}
               {authMode === 'register' && !forgot && (
                 <div>
                   <label
                     style={{
                       display: 'block',
-                      fontSize: '0.88rem',
+                      fontSize: '0.8rem',
                       fontWeight: 600,
                       color: '#334155',
-                      marginBottom: '0.45rem',
+                      marginBottom: '0.3rem',
                     }}
                   >
                     Full name
@@ -1934,10 +1955,10 @@ export function AuthForm({
                   <label
                     style={{
                       display: 'block',
-                      fontSize: '0.88rem',
+                      fontSize: '0.8rem',
                       fontWeight: 600,
                       color: '#334155',
-                      marginBottom: '0.45rem',
+                      marginBottom: '0.3rem',
                     }}
                   >
                     {forgot ? 'Registered email address' : 'Email or mobile number'}
@@ -1952,7 +1973,7 @@ export function AuthForm({
                       if (!authTouched.identifier) setAuthTouched((p) => ({ ...p, identifier: true }));
                     }}
                     autoComplete={authMode === 'login' ? 'username' : 'email'}
-                    placeholder={forgot ? 'admin@gmail.com' : 'admin@gmail.com'}
+                    placeholder="you@example.com"
                     className="bamas-ref-input"
                   />
                   {authTouched.identifier && !idVal.valid && (
@@ -1969,10 +1990,10 @@ export function AuthForm({
                   <label
                     style={{
                       display: 'block',
-                      fontSize: '0.88rem',
+                      fontSize: '0.8rem',
                       fontWeight: 600,
                       color: '#334155',
-                      marginBottom: '0.45rem',
+                      marginBottom: '0.3rem',
                     }}
                   >
                     {authMode === 'reset' ? 'New Password' : 'Password'}
@@ -2084,33 +2105,32 @@ export function AuthForm({
               )}
             </div>
 
-            {/* Prominent Green Submit Button (Ref image exact color #1e6b38) */}
+            {/* Primary Submit Button */}
             <button
               type="submit"
               disabled={busy || !ready || (authMode === 'reset' && !recovery)}
               style={{
                 width: '100%',
-                height: '48px',
-                borderRadius: '10px',
-                background: '#1e6b38',
+                height: '42px',
+                borderRadius: '8px',
+                background: '#092330',
                 color: '#ffffff',
                 border: 'none',
-                fontSize: '1rem',
+                fontSize: '0.9rem',
                 fontWeight: 600,
                 cursor: busy ? 'wait' : 'pointer',
-                boxShadow: '0 4px 14px rgba(30, 107, 56, 0.25)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '0.5rem',
-                marginTop: '1.35rem',
-                transition: 'all 0.2s ease',
+                gap: '0.45rem',
+                marginTop: '1rem',
+                transition: 'opacity 0.15s ease',
               }}
               onMouseEnter={(e) => {
-                if (!busy) e.currentTarget.style.background = '#17582e';
+                if (!busy) e.currentTarget.style.opacity = '0.92';
               }}
               onMouseLeave={(e) => {
-                if (!busy) e.currentTarget.style.background = '#1e6b38';
+                if (!busy) e.currentTarget.style.opacity = '1';
               }}
             >
               {busy ? (

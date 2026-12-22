@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Product from '@/models/Product';
 import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
-import { ensureCloudinaryUrl, ensureCloudinaryUrls } from '@/lib/cloudinary';
+import { emitRealtime } from '@/lib/realtime-bus';
 import mongoose from 'mongoose';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -39,17 +39,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const body = await req.json();
 
-    if (body.image) {
-      body.image = await ensureCloudinaryUrl(body.image, 'bamascollections/products');
-    }
-    if (Array.isArray(body.images)) {
-      body.images = await ensureCloudinaryUrls(body.images, 'bamascollections/products');
-    }
-    if (!body.image && body.images?.length > 0) {
-      body.image = body.images[0];
-    }
+    const filter = mongoose.Types.ObjectId.isValid(id)
+      ? { _id: id }
+      : { slug: id.toLowerCase() };
 
-    const product = await Product.findByIdAndUpdate(id, body, {
+    const product = await Product.findOneAndUpdate(filter, body, {
       new: true,
       runValidators: true,
     });
@@ -57,6 +51,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     if (!product) {
       return errorResponse('Product not found', 404);
     }
+
+    emitRealtime('product:updated', product);
 
     return jsonResponse({
       data: product,
@@ -76,11 +72,16 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     }
 
     const { id } = await params;
-    const product = await Product.findByIdAndDelete(id);
+    const filter = mongoose.Types.ObjectId.isValid(id)
+      ? { _id: id }
+      : { slug: id.toLowerCase() };
+    const product = await Product.findOneAndDelete(filter);
 
     if (!product) {
       return errorResponse('Product not found', 404);
     }
+
+    emitRealtime('product:updated', { id, deleted: true });
 
     return jsonResponse({
       message: 'Product deleted successfully',

@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import User from '@/models/User';
 import { generateToken, jsonResponse, errorResponse } from '@/lib/auth';
+import { checkRateLimit, getClientIp } from '@/lib/security';
 
 const ensureAdminUser = async (adminEmail: string) => {
   try {
@@ -25,6 +26,12 @@ const ensureAdminUser = async (adminEmail: string) => {
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(`login:${ip}`, 15, 15 * 60 * 1000);
+    if (!rate.allowed) {
+      return errorResponse(`Too many login attempts. Please try again in ${rate.retryAfterSeconds}s.`, 429);
+    }
+
     await connectDB();
     const body = await req.json();
     const { email, phone, identifier, password } = body;

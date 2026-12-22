@@ -1,14 +1,10 @@
-'use client';
+﻿'use client';
 import { useState, useEffect } from 'react';
-import { Link } from '@/lib/router-shim';
+import { Link, useNavigate } from '@/lib/router-shim';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, ArrowUpRight, Flower2, Gem, Heart, Sparkles } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Pieces } from '@/components/bamas/pieces';
+import { ArrowRight, Gem, ShieldCheck, Truck, Headphones } from 'lucide-react';
 import { SareeDetailFullPage } from '@/components/bamas/saree-detail-full-page';
 import { BookingCheckout } from '@/components/bamas/booking-checkout';
-import { collection } from '@/lib/collection';
-import { pageHead } from '@/lib/page-head';
 import { api } from '@/lib/api';
 import hero from '@/assets/saree-hero.jpg';
 import rose from '@/assets/rose-saree.jpg';
@@ -47,38 +43,32 @@ const imageMap: Record<string, string> = {
 
 
 export default function Home() {
+  const navigate = useNavigate();
   const { data: configResp } = useQuery({
     queryKey: ['siteConfig'],
     queryFn: () => api.siteConfig.get(),
     staleTime: 0,
-    refetchOnMount: 'always',
     refetchOnWindowFocus: true,
-    retry: 1,
+    retry: 0,
   });
 
   const { data: productsResp } = useQuery({
     queryKey: ['featuredProducts'],
     queryFn: () => api.products.getAll(),
     staleTime: 0,
-    refetchOnMount: 'always',
     refetchOnWindowFocus: true,
-    retry: 1,
+    retry: 0,
   });
 
-  const siteCfg = configResp?.data;
-  const heroImage = siteCfg?.heroBannerUrl || hero;
-  const brandName = siteCfg?.brandName || 'Bamas Collection';
-  const tagline = siteCfg?.tagline || 'Tradition, beautifully reimagined';
-  const heroHeading = siteCfg?.heroHeading || 'Bamas Collection · Timeless sarees. Modern you.';
-  const heroSubheading =
-    siteCfg?.heroSubheading ||
-    'For the moments that become memories.\nDiscover sarees as beautifully individual as you.';
+  const heroImage = configResp?.data?.heroBannerUrl || hero;
 
-  const [activeCategory, setActiveCategory] = useState('All');
+  const [heroSlide, setHeroSlide] = useState(0);
   const [selectedSaree, setSelectedSaree] = useState<any | null>(null);
   const [checkoutSaree, setCheckoutSaree] = useState<any | null>(null);
+  const [checkoutQuantity, setCheckoutQuantity] = useState<number>(1);
+  const [checkoutDeliveryDetails, setCheckoutDeliveryDetails] = useState<any | null>(null);
 
-  // Resume saree booking checkout if patron logged in from /login
+  // Resume saree booking checkout if patron logged in or registered from /login or /register
   useEffect(() => {
     try {
       const autoCheckoutStr = sessionStorage.getItem('bamas_auto_checkout_saree');
@@ -87,6 +77,8 @@ export default function Home() {
         sessionStorage.removeItem('bamas_auto_checkout_saree');
         if (autoCheckout.saree) {
           setCheckoutSaree(autoCheckout.saree);
+          setCheckoutQuantity(autoCheckout.quantity || 1);
+          setCheckoutDeliveryDetails(autoCheckout.deliveryDetails || null);
           window.scrollTo({ top: 0, behavior: 'smooth' });
           return;
         }
@@ -94,87 +86,85 @@ export default function Home() {
     } catch {}
   }, []);
 
-  // Prioritize featured and newly added sarees on the homepage
-  const rawProducts =
-    productsResp?.data && productsResp.data.length > 0 ? productsResp.data : collection;
+  // Load products strictly from database
+  const rawProducts = productsResp?.data || [];
 
-  // Dynamically derive clean categories from live products
-  const homeCategories = [
-    'All',
-    'Silk',
-    'Bridal',
-    'Festive',
-    'Everyday',
-    ...Array.from(
-      new Set(
-        rawProducts
-          .map((p: any) => (p.category ? p.category.trim() : ''))
-          .filter(
-            (c: string) =>
-              c &&
-              c.toLowerCase() !== 'all' &&
-              c.toLowerCase() !== 'test' &&
-              !['Silk', 'Bridal', 'Festive', 'Everyday'].some(
-                (std) => std.toLowerCase() === c.toLowerCase()
-              )
-          )
-      )
-    ),
+  const resolveProductImage = (p: any, fallback = hero) => {
+    const imgStr = getImgSrc(p?.image);
+    return imgStr && (imgStr.startsWith('http') || imgStr.startsWith('data:') || imgStr.startsWith('/'))
+      ? imgStr
+      : getImgSrc(imageMap[imgStr]) || getImgSrc(imageMap[p?.slug]) || imgStr || getImgSrc(fallback);
+  };
+
+  // Derive unique categories from database products for the category carousel
+  const categoryMap = new Map<string, { name: string; image: string; count: number }>();
+  for (const p of rawProducts) {
+    const rawCat = p?.category ? String(p.category).trim() : '';
+    if (!rawCat || rawCat.toLowerCase() === 'all' || rawCat.toLowerCase() === 'test') continue;
+    const key = rawCat.toLowerCase();
+    if (!categoryMap.has(key)) {
+      categoryMap.set(key, {
+        name: rawCat,
+        image: resolveProductImage(p),
+        count: 1,
+      });
+    } else {
+      const existing = categoryMap.get(key)!;
+      existing.count += 1;
+    }
+  }
+
+  const categoryCards =
+    categoryMap.size > 0
+      ? Array.from(categoryMap.values())
+      : [
+          { name: 'Silk', image: getImgSrc(sapphire), count: 0 },
+          { name: 'Bridal', image: getImgSrc(maroon), count: 0 },
+          { name: 'Festive', image: getImgSrc(tissue), count: 0 },
+          { name: 'Everyday', image: getImgSrc(rose), count: 0 },
+        ];
+
+  const getCategorySubtitle = (catName: string) => {
+    const key = catName.toLowerCase();
+    if (key.includes('silk')) return 'Pure mulberry silk.\nWoven with heritage.';
+    if (key.includes('bridal')) return 'Heirloom bridal drapes.\nMade for your big day.';
+    if (key.includes('festive')) return 'Luminous zari weaves.\nCrafted for celebrations.';
+    if (key.includes('everyday') || key.includes('daily')) return 'Effortless elegance.\nDraped for every day.';
+    if (key.includes('party')) return 'Statement silk drapes.\nStyled for the evening.';
+    if (key.includes('organza')) return 'Featherlight organza.\nGrace in every fold.';
+    if (key.includes('banarasi')) return 'Royal Banarasi brocades.\nTimeless artistry.';
+    return `Curated ${catName.toLowerCase()} sarees.\nCrafted for timeless grace.`;
+  };
+
+  const heroSlides = [
+    {
+      titleTop: 'Bamas',
+      titleGold: 'Collection',
+      subtitle: 'Timeless sarees.\nModern you.',
+      cta: 'Explore Collection',
+      to: '/products',
+      image: getImgSrc(heroImage) || getImgSrc(hero),
+      isMain: true,
+    },
+    ...categoryCards.map((cat) => ({
+      titleTop: cat.name,
+      titleGold: 'Edit',
+      subtitle: getCategorySubtitle(cat.name),
+      cta: `Shop ${cat.name}`,
+      to: `/products?category=${encodeURIComponent(cat.name)}`,
+      image: cat.image,
+      isMain: false,
+    })),
   ];
 
-  const filteredRawProducts =
-    activeCategory === 'All'
-      ? rawProducts
-      : rawProducts.filter(
-          (p: any) => (p.category || '').toLowerCase() === activeCategory.toLowerCase()
-        );
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setHeroSlide((prev) => (prev + 1) % heroSlides.length);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [heroSlides.length]);
 
-  const sortedProducts = [...filteredRawProducts].sort((a: any, b: any) => {
-    if (a.isFeatured && !b.isFeatured) return -1;
-    if (!a.isFeatured && b.isFeatured) return 1;
-    return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
-  });
-
-  const displayItems = sortedProducts.slice(0, 8).map((p: any) => {
-    const imgStr = getImgSrc(p.image);
-    const primaryImg =
-      imgStr && (imgStr.startsWith('http') || imgStr.startsWith('data:') || imgStr.startsWith('/'))
-        ? imgStr
-        : getImgSrc(imageMap[imgStr]) || getImgSrc(imageMap[p.slug]) || imgStr || getImgSrc(hero);
-
-    const rawImages = Array.isArray(p.images) && p.images.length > 0 ? p.images : [primaryImg];
-    const mappedImages = rawImages.map((img: any) => {
-      const s = getImgSrc(img);
-      return s && (s.startsWith('http') || s.startsWith('data:') || s.startsWith('/')) ? s : getImgSrc(imageMap[s]) || s;
-    });
-
-    const priceNum = typeof p.price === 'number' ? p.price : Number(p.price || 0);
-    const countInStock =
-      typeof p.countInStock === 'number'
-        ? p.countInStock
-        : p.countInStock !== undefined
-        ? Number(p.countInStock)
-        : 10;
-    const inStock = p.inStock !== false && countInStock > 0 && priceNum > 0;
-
-    return {
-      ...p,
-      id: p.slug || p.id || p._id,
-      name: p.name,
-      category: p.category,
-      price: priceNum,
-      countInStock,
-      inStock,
-      formattedPrice: priceNum > 0 ? `₹${priceNum.toLocaleString('en-IN')}` : 'Out of Stock',
-      image: primaryImg,
-      images: mappedImages,
-      detail: p.detail || p.description,
-      fabric: p.fabric,
-      color: p.color,
-      position: p.position || '',
-      isFeatured: p.isFeatured,
-    };
-  });
+  const currentHero = heroSlides[heroSlide % heroSlides.length] || heroSlides[0];
 
   // If checkout is active directly for a booked saree
   if (checkoutSaree) {
@@ -182,9 +172,12 @@ export default function Home() {
       <main>
         <BookingCheckout
           saree={checkoutSaree}
-          quantity={1}
+          quantity={checkoutQuantity}
+          initialDeliveryDetails={checkoutDeliveryDetails}
           onBack={() => {
             setCheckoutSaree(null);
+            setCheckoutQuantity(1);
+            setCheckoutDeliveryDetails(null);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         />
@@ -208,293 +201,369 @@ export default function Home() {
   }
 
   return (
-    <main>
-      <section className="hero">
+    <main
+      style={{
+        overflowX: 'hidden',
+        background: '#ffffff',
+        padding: '0.75rem 1rem 2rem',
+        maxWidth: '1240px',
+        margin: '0 auto',
+      }}
+    >
+      {/* 1. Hero Carousel Card */}
+      <section
+        onClick={() => navigate({ to: currentHero.to })}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            navigate({ to: currentHero.to });
+          }
+        }}
+        style={{
+          position: 'relative',
+          borderRadius: '18px',
+          overflow: 'hidden',
+          background: '#0b261d',
+          minHeight: 'clamp(240px, 38vw, 420px)',
+          display: 'flex',
+          alignItems: 'center',
+          marginBottom: '1.5rem',
+          boxShadow: '0 8px 24px rgba(9, 35, 48, 0.1)',
+          cursor: 'pointer',
+        }}
+      >
+        {/* Full-bleed / Right-blended Background Image */}
         <img
-          src={getImgSrc(heroImage) || getImgSrc(hero)}
+          src={currentHero.image}
           onError={(e) => {
             e.currentTarget.src = getImgSrc(hero);
           }}
-          width="1536"
-          height="1024"
-          alt="Emerald saree with a golden border in a heritage courtyard"
-          className="hero-photo"
-          loading="eager"
-          fetchPriority="high"
-          decoding="async"
+          alt={currentHero.titleTop}
+          style={
+            currentHero.isMain
+              ? {
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  objectPosition: '78% 12%',
+                  display: 'block',
+                }
+              : {
+                  position: 'absolute',
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  width: '65%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  objectPosition: 'center 10%',
+                  display: 'block',
+                }
+          }
         />
-        <div className="hero-inner reveal">
-          <div className="hero-floating-badge">
-            <Sparkles size={13} className="gold-sparkle" />
-            <span>Pure Mulberry Silk · Certified Handloom</span>
-          </div>
-          <span className="eyebrow delay-1">{tagline}</span>
-          <h1 className="delay-2">
-            {heroHeading.includes('·') ? (
-              <>
-                {heroHeading.split('·')[0].trim()}
-                <br />
-                <em>{heroHeading.split('·').slice(1).join('·').trim()}</em>
-              </>
-            ) : (
-              heroHeading
-            )}
+
+        {/* Subtle Gradient Overlay so image remains clearly visible behind text */}
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: currentHero.isMain
+              ? 'linear-gradient(90deg, rgba(11, 38, 29, 0.58) 0%, rgba(11, 38, 29, 0.32) 48%, rgba(11, 38, 29, 0.02) 100%)'
+              : 'linear-gradient(90deg, #0b261d 35%, rgba(11, 38, 29, 0.72) 48%, rgba(11, 38, 29, 0.05) 75%, transparent 100%)',
+            pointerEvents: 'none',
+          }}
+        />
+
+        {/* Overlaid Left Copy */}
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 2,
+            maxWidth: '62%',
+            padding: 'clamp(1.25rem, 4vw, 3rem) clamp(1.15rem, 3.5vw, 2.75rem)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            justifyContent: 'center',
+          }}
+        >
+          <span
+            style={{
+              width: '28px',
+              height: '2px',
+              background: '#d4af37',
+              marginBottom: '0.75rem',
+              display: 'block',
+            }}
+          />
+          <h1
+            style={{
+              margin: '0 0 0.5rem',
+              fontFamily: 'Cormorant Garamond, serif',
+              fontSize: 'clamp(1.75rem, 4.5vw, 3.25rem)',
+              lineHeight: 1.04,
+              fontWeight: 600,
+              color: '#ffffff',
+              textShadow: '0 2px 12px rgba(0, 0, 0, 0.55)',
+            }}
+          >
+            {currentHero.titleTop}
+            <br />
+            <span style={{ color: '#e2bd6b' }}>{currentHero.titleGold}</span>
           </h1>
-          <p className="delay-3" style={{ whiteSpace: 'pre-line' }}>
-            {heroSubheading}
+          <p
+            style={{
+              margin: '0 0 1.1rem',
+              fontSize: 'clamp(0.82rem, 1.8vw, 1.05rem)',
+              lineHeight: 1.45,
+              color: '#ffffff',
+              whiteSpace: 'pre-line',
+              textShadow: '0 1px 8px rgba(0, 0, 0, 0.6)',
+            }}
+          >
+            {currentHero.subtitle}
           </p>
-          <div className="delay-4">
-            <Button asChild className="hero-button">
-              <Link to="/products">
-                Explore the collection <ArrowRight />
-              </Link>
-            </Button>
-          </div>
-        </div>
-        <div className="hero-bottom">
-          <span>
-            <i /> A story in every drape
-          </span>
-          <div className="hero-pager" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </div>
-        </div>
-      </section>
-
-      <div className="promise-strip">
-        <div className="reveal delay-1">
-          <Flower2 />
-          <span>Inspired by heritage</span>
-        </div>
-        <div className="reveal delay-2">
-          <Gem />
-          <span>Thoughtful details</span>
-        </div>
-        <div className="reveal delay-3">
-          <Heart />
-          <span>Elegance for every moment</span>
-        </div>
-      </div>
-
-      <section className="section-wrap">
-        <div className="section-heading reveal">
-          <div>
-            <span className="eyebrow">The Bamas edit</span>
-            <h2>Find your kind of timeless.</h2>
-          </div>
-          <Link to="/products" className="text-link">
-            View collection <ArrowUpRight size={16} />
+          <Link
+            to={currentHero.to}
+            onClick={(e: any) => e.stopPropagation()}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              padding: 'clamp(0.5rem, 1.4vw, 0.72rem) clamp(0.9rem, 2.2vw, 1.35rem)',
+              borderRadius: '999px',
+              background: '#d9b563',
+              color: '#092330',
+              fontSize: 'clamp(0.76rem, 1.5vw, 0.92rem)',
+              fontWeight: 700,
+              textDecoration: 'none',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>{currentHero.cta}</span>
+            <ArrowRight size={15} />
           </Link>
-        </div>
 
-        {/* Dynamic Collection Category Filter with Side Scroller */}
-        <div style={{ margin: '0.75rem 0 1.5rem', width: '100%', overflow: 'hidden' }}>
-          <div className="category-filter-rail" role="tablist" aria-label="Curated Categories">
-            {homeCategories.map((cat, catIdx) => {
-              const isSelected = activeCategory === cat;
-              const count =
-                cat === 'All'
-                  ? rawProducts.length
-                  : rawProducts.filter((p: any) => {
-                      const pCat = (p.category || '').toLowerCase();
-                      const qCat = cat.toLowerCase();
-                      return pCat.includes(qCat) || qCat.includes(pCat);
-                    }).length;
-
+          {/* Carousel Dots */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '1.1rem' }}>
+            {heroSlides.map((_, idx) => {
+              const active = idx === heroSlide % heroSlides.length;
               return (
                 <button
-                  key={`home-cat-${cat || catIdx}`}
+                  key={`hero-dot-${idx}`}
                   type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  onClick={() => setActiveCategory(cat)}
-                  className={`category-pill-btn ${isSelected ? 'active' : ''}`}
-                >
-                  {isSelected && <Sparkles size={12} className="category-pill-sparkle" />}
-                  <span>{cat === 'All' ? 'All Curations' : cat}</span>
-                  <span className="category-pill-count">{count}</span>
-                </button>
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setHeroSlide(idx);
+                  }}
+                  aria-label={`Slide ${idx + 1}`}
+                  style={{
+                    width: active ? '18px' : '7px',
+                    height: '7px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    padding: 0,
+                    cursor: 'pointer',
+                    background: active ? '#d9b563' : 'rgba(255, 255, 255, 0.45)',
+                    transition: 'all 0.2s ease',
+                  }}
+                />
               );
             })}
           </div>
         </div>
-
-        {displayItems.length > 0 ? (
-          <Pieces
-            items={displayItems}
-            onSelectPiece={(s) => {
-              setSelectedSaree(s);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onBuyNow={(piece) => {
-              setCheckoutSaree(piece);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
-        ) : (
-          <div
-            style={{
-              padding: '3.5rem 1.5rem',
-              textAlign: 'center',
-              background: '#ffffff',
-              borderRadius: '12px',
-              border: '1px solid rgba(212, 175, 55, 0.25)',
-              boxShadow: '0 4px 20px rgba(9, 35, 48, 0.04)',
-            }}
-          >
-            <span className="eyebrow" style={{ color: 'var(--gold)', marginBottom: '0.5rem' }}>
-              Bamas Curated Archive
-            </span>
-            <h3
-              style={{
-                fontSize: '1.85rem',
-                margin: '0.5rem 0',
-                fontFamily: 'Cormorant Garamond, serif',
-                color: 'var(--foreground)',
-              }}
-            >
-              Curating New Heirloom Collections
-            </h3>
-            <p
-              style={{
-                maxWidth: '480px',
-                margin: '0.5rem auto 1.5rem',
-                color: 'var(--muted-foreground)',
-                fontSize: '0.95rem',
-                lineHeight: '1.6',
-              }}
-            >
-              All collections are dynamically maintained in the database. As the administration team adds new saree pieces, they will automatically be unveiled here.
-            </p>
-            <Link to="/products" className="text-link" style={{ fontSize: '0.9rem' }}>
-              Explore Collection Catalog &rarr;
-            </Link>
-          </div>
-        )}
       </section>
 
-      {/* Royal Bridal & Festive Spotlight */}
+      {/* 2. Shop by Category Carousel (Only Categories) */}
+      <section style={{ marginBottom: '1.5rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '0.85rem',
+          }}
+        >
+          <h2
+            style={{
+              margin: 0,
+              fontFamily: 'Cormorant Garamond, serif',
+              fontSize: 'clamp(1.35rem, 3vw, 1.85rem)',
+              fontWeight: 600,
+              color: '#092330',
+            }}
+          >
+            Shop by Category
+          </h2>
+          <Link
+            to="/products"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              fontSize: '0.84rem',
+              fontWeight: 600,
+              color: '#9a7415',
+              textDecoration: 'none',
+            }}
+          >
+            <span>View All</span>
+            <ArrowRight size={14} />
+          </Link>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            gap: '0.75rem',
+            overflowX: 'auto',
+            scrollSnapType: 'x mandatory',
+            WebkitOverflowScrolling: 'touch',
+            paddingBottom: '0.35rem',
+            scrollbarWidth: 'none',
+          }}
+        >
+          {categoryCards.map((cat) => (
+            <button
+              key={cat.name}
+              type="button"
+              onClick={() => navigate({ to: `/products?category=${encodeURIComponent(cat.name)}` as any })}
+              style={{
+                flex: '0 0 clamp(128px, 36vw, 195px)',
+                scrollSnapAlign: 'start',
+                background: '#f7f4ef',
+                borderRadius: '14px',
+                border: '1px solid #ebe4d8',
+                padding: 0,
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                cursor: 'pointer',
+                textAlign: 'center',
+              }}
+            >
+              <div
+                style={{
+                  width: '100%',
+                  aspectRatio: '4 / 5',
+                  overflow: 'hidden',
+                  background: '#ffffff',
+                }}
+              >
+                <img
+                  src={cat.image}
+                  alt={cat.name}
+                  loading="lazy"
+                  decoding="async"
+                  onError={(e) => {
+                    e.currentTarget.src = getImgSrc(hero);
+                  }}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    objectPosition: 'center 15%',
+                    display: 'block',
+                  }}
+                />
+              </div>
+              <span
+                style={{
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  color: '#092330',
+                  lineHeight: 1.2,
+                  padding: '0.55rem 0.5rem 0.65rem',
+                }}
+              >
+                {cat.name}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. Why Choose Bamas? */}
       <section
         style={{
-          padding: '2rem 24px 4rem',
-          maxWidth: '1280px',
-          margin: 'auto',
+          background: '#eef3ee',
+          borderRadius: '16px',
+          padding: '1.15rem 0.85rem',
+          border: '1px solid #e2ebe2',
         }}
       >
         <div
-          className="spotlight-card spotlight-card-inner reveal"
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-            gap: '2.5rem',
+            display: 'flex',
             alignItems: 'center',
-            background: 'radial-gradient(circle at top right, rgba(212,175,55,0.12), rgba(15,28,28,0.7))',
-            borderRadius: '1.25rem',
-            padding: '2.5rem',
-            border: '1px solid rgba(212,175,55,0.3)',
+            justifyContent: 'center',
+            gap: '0.75rem',
+            marginBottom: '1rem',
           }}
         >
-          <div className="spotlight-image-grid">
-            <img
-              src={getImgSrc(maroon)}
-              alt="Noor Banarasi Bridal Saree"
-              className="spotlight-photo"
-              loading="lazy"
-              decoding="async"
-              style={{
-                borderRadius: '0.75rem',
-                width: '100%',
-                height: '320px',
-                objectFit: 'cover',
-                objectPosition: 'center 0%',
-                boxShadow: '0 12px 28px rgba(0,0,0,0.25)',
-                border: '1px solid rgba(212,175,55,0.2)',
-              }}
-            />
-            <img
-              src={getImgSrc(sapphire)}
-              alt="Royal Sapphire Silk Saree"
-              className="spotlight-photo"
-              loading="lazy"
-              decoding="async"
-              style={{
-                borderRadius: '0.75rem',
-                width: '100%',
-                height: '320px',
-                objectFit: 'cover',
-                objectPosition: 'center 0%',
-                marginTop: '1.25rem',
-                boxShadow: '0 12px 28px rgba(0,0,0,0.25)',
-                border: '1px solid rgba(212,175,55,0.2)',
-              }}
-            />
-          </div>
-          <div>
-            <span className="eyebrow" style={{ color: 'var(--gold)' }}>The Bridal & Silk Spotlight</span>
-            <h2
-              style={{
-                fontSize: '2.2rem',
-                margin: '0.5rem 0 1rem',
-                lineHeight: 1.2,
-              }}
-            >
-              Heirloom Drapes for Your Landmark Moments.
-            </h2>
-            <p
-              style={{
-                opacity: 0.85,
-                lineHeight: 1.7,
-                fontSize: '0.95rem',
-                marginBottom: '1.5rem',
-              }}
-            >
-              From royal crimson Banarasi brocades to peacock-hued Kanchipuram silks, each piece in our
-              curated collection is handwoven with certified authentic zari and pure mulberry silk.
-            </p>
-            <Button asChild size="lg" className="hero-button">
-              <Link to="/products">
-                Explore Bridal & Silk Edits <ArrowRight size={16} />
-              </Link>
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      <section className="story-band">
-        <img
-          src={getImgSrc(rose)}
-          alt="Rose-coloured saree with intricate golden weaving"
-          loading="lazy"
-          decoding="async"
-          width="768"
-          height="1024"
-          className="story-photo"
-          style={{ objectPosition: 'center 0%' }}
-        />
-        <div className="story-copy">
-          <span className="eyebrow">More than a saree</span>
-          <h2>
-            A little heritage.
-            <br />
-            A lot of you.
+          <span style={{ flex: 1, maxWidth: '64px', height: '1px', background: '#c9b37e' }} />
+          <h2
+            style={{
+              margin: 0,
+              fontFamily: 'Cormorant Garamond, serif',
+              fontSize: 'clamp(1.2rem, 2.5vw, 1.55rem)',
+              fontWeight: 600,
+              color: '#092330',
+              textAlign: 'center',
+            }}
+          >
+            Why Choose Bamas?
           </h2>
-          <p>
-            There's something special about a saree. The way it moves, the memories it holds, the
-            confidence it brings. At Bamas, we celebrate that connection — between tradition and the
-            woman you are today.
-          </p>
-          <Link to="/about" className="text-link">
-            Discover our story <ArrowUpRight size={16} />
-          </Link>
+          <span style={{ flex: 1, maxWidth: '64px', height: '1px', background: '#c9b37e' }} />
         </div>
-      </section>
 
-      <section className="quote-section">
-        <span className="eyebrow">The Bamas philosophy</span>
-        <h2>"Trends come and go. Elegance stays."</h2>
-        <p>Timeless Sarees. Modern You.</p>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: '0.5rem',
+            textAlign: 'center',
+          }}
+        >
+          {[
+            { icon: Gem, label: 'Premium\nQuality' },
+            { icon: ShieldCheck, label: 'Trusted\nBrand' },
+            { icon: Truck, label: 'Fast\nDelivery' },
+            { icon: Headphones, label: 'Dedicated\nSupport' },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.label}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '0.45rem',
+                  padding: '0.25rem',
+                }}
+              >
+                <Icon size={24} strokeWidth={1.6} color="#092330" />
+                <span
+                  style={{
+                    fontSize: 'clamp(0.7rem, 1.5vw, 0.84rem)',
+                    fontWeight: 500,
+                    color: '#092330',
+                    lineHeight: 1.25,
+                    whiteSpace: 'pre-line',
+                  }}
+                >
+                  {item.label}
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </section>
     </main>
   );

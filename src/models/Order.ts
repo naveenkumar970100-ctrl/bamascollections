@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import mongoose, { type Model } from 'mongoose';
 
 const orderItemSchema = new mongoose.Schema({
   product: {
@@ -70,6 +70,7 @@ const orderSchema = new mongoose.Schema(
   }
 );
 
-export const Order = mongoose.models.Order || mongoose.model('Order', orderSchema);
+export const Order: Model<any> =
+  (mongoose.models.Order as Model<any>) || mongoose.model<any>('Order', orderSchema);
 
 export default Order;

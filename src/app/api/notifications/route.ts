@@ -31,7 +31,8 @@ export async function GET(req: NextRequest) {
 
     const notifications = await Notification.find(query)
       .sort({ createdAt: -1 })
-      .limit(30);
+      .limit(30)
+      .lean();
 
     const unreadCount = notifications.filter((n) => !n.isRead).length;
 

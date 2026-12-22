@@ -2,16 +2,26 @@ import { NextRequest } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Order from '@/models/Order';
 import Payment from '@/models/Payment';
-import { jsonResponse, errorResponse } from '@/lib/auth';
+import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
+import { emitRealtime } from '@/lib/realtime-bus';
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     await connectDB();
+    const user = await getAuthUser(req);
+    if (!user) {
+      return errorResponse('Authentication required', 401);
+    }
+
     const { id } = await params;
     const order = await Order.findById(id);
 
     if (!order) {
       return errorResponse('Order not found', 404);
+    }
+
+    if (user.role !== 'admin' && order.user && order.user.toString() !== user._id?.toString()) {
+      return errorResponse('Not authorized to update this order', 403);
     }
 
     const body = await req.json();
@@ -38,7 +48,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const updatedOrder = await order.save();
 
     try {
-      await Payment.create({
+      const payment = await Payment.create({
         order: updatedOrder._id,
         user: updatedOrder.user,
         transactionId: order.paymentResult.id,
@@ -50,12 +60,15 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         customerEmail: updatedOrder.customerEmail,
         customerPhone: updatedOrder.customerPhone,
         paymentProofUrl: body.screenshotUrl || '',
-        verifiedByAdmin: true,
+        verifiedByAdmin: user.role === 'admin',
         paidAt: order.paidAt,
       });
+      emitRealtime('payment:updated', payment);
     } catch {
       // Non-blocking
     }
+
+    emitRealtime('order:updated', updatedOrder);
 
     return jsonResponse({
       data: updatedOrder,

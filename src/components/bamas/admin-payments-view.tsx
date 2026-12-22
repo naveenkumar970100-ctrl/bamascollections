@@ -42,6 +42,8 @@ export interface PaymentItem {
   customerEmail: string;
   customerPhone: string;
   verifiedByAdmin?: boolean;
+  paymentProofUrl?: string;
+  screenshotUrl?: string;
   notes?: string;
   paidAt: string;
   createdAt: string;
@@ -318,135 +320,113 @@ export function AdminPaymentsView({
   });
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* 1. Header & Live Gateway Alert Banner */}
-      <div
-        style={{
-          background: 'linear-gradient(135deg, #092330 0%, #103444 100%)',
-          borderRadius: '14px',
-          padding: isMobile ? '1.15rem' : '1.35rem 1.75rem',
-          color: '#ffffff',
-          boxShadow: '0 10px 30px rgba(9, 35, 48, 0.18)',
-          border: '1px solid rgba(212, 175, 55, 0.35)',
-          display: 'flex',
-          flexDirection: isMobile ? 'column' : 'row',
-          alignItems: isMobile ? 'flex-start' : 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-          position: 'relative',
-          overflow: 'hidden',
-        }}
-      >
-        <div style={{ zIndex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.35rem' }}>
-            <span
-              style={{
-                background: 'rgba(212, 175, 55, 0.2)',
-                color: '#d4af37',
-                padding: '2px 8px',
-                borderRadius: '4px',
-                fontSize: '0.68rem',
-                fontWeight: 700,
-                letterSpacing: '0.5px',
-                textTransform: 'uppercase',
-              }}
-            >
-              Atelier Treasury
-            </span>
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                fontSize: '0.72rem',
-                color: '#10b981',
-                fontWeight: 600,
-              }}
-            >
-              <span
-                style={{
-                  width: '8px',
-                  height: '8px',
-                  borderRadius: '50%',
-                  background: '#10b981',
-                  boxShadow: '0 0 10px #10b981',
-                  display: 'inline-block',
-                }}
-              />
-              WebSocket Real-Time Sync Active
-            </span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? '0.9rem' : '1.25rem' }}>
+      {/* 1. Header Banner */}
+      {isMobile ? (
+        <div
+          style={{
+            background: '#ffffff',
+            borderRadius: '12px',
+            padding: '0.9rem 1rem',
+            border: '1px solid #e2e8f0',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.75rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#092330' }}>
+                Payments & UPI
+              </h2>
+              <p style={{ margin: '0.15rem 0 0', fontSize: '0.74rem', color: '#64748b' }}>
+                Transactions, UPI IDs & QR codes
+              </p>
+            </div>
           </div>
-          <h2
-            style={{
-              margin: '0 0 0.35rem',
-              fontSize: isMobile ? '1.35rem' : '1.75rem',
-              fontWeight: 700,
-              fontFamily: 'Cormorant Garamond, serif',
-              letterSpacing: '0.5px',
-              color: '#ffffff',
-            }}
-          >
-            Payments & UPI Management
-          </h2>
-          <p style={{ margin: 0, fontSize: '0.82rem', color: '#94a3b8', maxWidth: '620px', lineHeight: 1.5 }}>
-            Live transaction audit trail, settlement verification, and real-time QR code / UPI ID configuration.
-            Updates made here immediately propagate to patron checkout screens without page reload.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', zIndex: 1, width: isMobile ? '100%' : 'auto' }}>
-          <Button
-            type="button"
-            onClick={onRefresh}
-            variant="outline"
-            disabled={refreshing}
-            style={{
-              background: 'rgba(255, 255, 255, 0.08)',
-              border: '1px solid rgba(255, 255, 255, 0.2)',
-              color: '#f8fafc',
-              fontSize: '0.82rem',
-              padding: '0.55rem 0.95rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
-            <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
-            {refreshing ? 'Syncing...' : 'Sync Live'}
-          </Button>
-
-          <Button
+          <button
             type="button"
             onClick={handleOpenAddModal}
             style={{
-              background: 'linear-gradient(135deg, #d4af37 0%, #aa820a 100%)',
-              color: '#092330',
-              fontWeight: 700,
-              fontSize: '0.82rem',
-              padding: '0.55rem 1.15rem',
+              width: '100%',
+              padding: '0.55rem 0.9rem',
+              borderRadius: '8px',
+              background: '#092330',
+              color: '#ffffff',
               border: 'none',
-              boxShadow: '0 4px 15px rgba(212, 175, 55, 0.35)',
+              fontSize: '0.8rem',
+              fontWeight: 600,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
-              flex: isMobile ? 1 : 'none',
               justifyContent: 'center',
+              gap: '0.35rem',
             }}
           >
             <Plus size={15} />
-            Add UPI Gateway
-          </Button>
+            <span>Add UPI Gateway</span>
+          </button>
         </div>
-      </div>
+      ) : (
+        <div
+          style={{
+            background: '#ffffff',
+            borderRadius: '12px',
+            padding: '1.25rem 1.5rem',
+            border: '1px solid #e2e8f0',
+            display: 'flex',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '1rem',
+          }}
+        >
+          <div>
+            <h2
+              style={{
+                margin: '0 0 0.25rem',
+                fontSize: '1.45rem',
+                fontWeight: 700,
+                color: '#092330',
+              }}
+            >
+              Payments & UPI Management
+            </h2>
+            <p style={{ margin: 0, fontSize: '0.82rem', color: '#64748b', maxWidth: '620px', lineHeight: 1.5 }}>
+              Transaction history, settlement verification, and QR code / UPI ID settings.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <Button
+              type="button"
+              onClick={handleOpenAddModal}
+              style={{
+                background: '#092330',
+                color: '#ffffff',
+                fontWeight: 600,
+                fontSize: '0.82rem',
+                padding: '0.55rem 1.15rem',
+                border: 'none',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+              }}
+            >
+              <Plus size={15} />
+              Add UPI Gateway
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* 2. Key Financial Stats Cards */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: isMobile ? '1fr 1fr' : 'repeat(4, 1fr)',
-          gap: '0.85rem',
+          gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, 1fr)',
+          gap: isMobile ? '0.65rem' : '0.85rem',
         }}
       >
         {/* Total Settled Revenue */}
@@ -454,38 +434,41 @@ export function AdminPaymentsView({
           style={{
             background: '#ffffff',
             borderRadius: '12px',
-            padding: '1.1rem',
+            padding: isMobile ? '0.85rem' : '1.1rem',
             border: '1px solid #e2e8f0',
-            boxShadow: '0 2px 10px rgba(0, 0, 0, 0.03)',
+            boxShadow: isMobile ? 'none' : '0 2px 10px rgba(0, 0, 0, 0.03)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.35rem',
+            gap: '0.3rem',
+            minWidth: 0,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
-              Total Settled Volume
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem' }}>
+            <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
+              {isMobile ? 'Total Volume' : 'Total Settled Volume'}
             </span>
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                background: 'rgba(212, 175, 55, 0.15)',
-                color: '#aa820a',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <IndianRupee size={16} />
-            </div>
+            {!isMobile && (
+              <div
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  background: 'rgba(212, 175, 55, 0.15)',
+                  color: '#aa820a',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <IndianRupee size={16} />
+              </div>
+            )}
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#092330', fontFamily: 'Manrope, sans-serif' }}>
+          <div style={{ fontSize: isMobile ? '1.2rem' : '1.45rem', fontWeight: 700, color: '#092330', fontFamily: 'Manrope, sans-serif' }}>
             ₹{paymentStats.totalRevenue.toLocaleString('en-IN')}
           </div>
-          <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 600 }}>
-            {paymentStats.completedCount} Verified Transactions
+          <span style={{ fontSize: '0.7rem', color: '#059669', fontWeight: 600 }}>
+            {paymentStats.completedCount} verified
           </span>
         </div>
 
@@ -494,38 +477,41 @@ export function AdminPaymentsView({
           style={{
             background: '#ffffff',
             borderRadius: '12px',
-            padding: '1.1rem',
+            padding: isMobile ? '0.85rem' : '1.1rem',
             border: '1px solid #e2e8f0',
-            boxShadow: '0 2px 10px rgba(0, 0, 0, 0.03)',
+            boxShadow: isMobile ? 'none' : '0 2px 10px rgba(0, 0, 0, 0.03)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.35rem',
+            gap: '0.3rem',
+            minWidth: 0,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
-              Today's Collections
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem' }}>
+            <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
+              {isMobile ? 'Today' : "Today's Collections"}
             </span>
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                background: '#ecfdf5',
-                color: '#10b981',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Activity size={16} />
-            </div>
+            {!isMobile && (
+              <div
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  background: '#ecfdf5',
+                  color: '#10b981',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Activity size={16} />
+              </div>
+            )}
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#092330', fontFamily: 'Manrope, sans-serif' }}>
+          <div style={{ fontSize: isMobile ? '1.2rem' : '1.45rem', fontWeight: 700, color: '#092330', fontFamily: 'Manrope, sans-serif' }}>
             ₹{paymentStats.todayRevenue.toLocaleString('en-IN')}
           </div>
-          <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-            Live collections today
+          <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
+            Collected today
           </span>
         </div>
 
@@ -534,86 +520,79 @@ export function AdminPaymentsView({
           style={{
             background: paymentStats.pendingCount > 0 ? '#fffdf5' : '#ffffff',
             borderRadius: '12px',
-            padding: '1.1rem',
-            border: paymentStats.pendingCount > 0 ? '1.5px solid #fde68a' : '1px solid #e2e8f0',
-            boxShadow: '0 2px 10px rgba(0, 0, 0, 0.03)',
+            padding: isMobile ? '0.85rem' : '1.1rem',
+            border: paymentStats.pendingCount > 0 ? '1px solid #fde68a' : '1px solid #e2e8f0',
+            boxShadow: isMobile ? 'none' : '0 2px 10px rgba(0, 0, 0, 0.03)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.35rem',
+            gap: '0.3rem',
+            minWidth: 0,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
-              Pending Verification
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem' }}>
+            <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase' }}>
+              {isMobile ? 'Pending' : 'Pending Verification'}
             </span>
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                background: paymentStats.pendingCount > 0 ? '#fef3c7' : '#f1f5f9',
-                color: paymentStats.pendingCount > 0 ? '#d97706' : '#64748b',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {paymentStats.pendingCount > 0 ? <Clock size={16} /> : <CheckCircle2 size={16} />}
-            </div>
+            {!isMobile && (
+              <div
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  background: paymentStats.pendingCount > 0 ? '#fef3c7' : '#f1f5f9',
+                  color: paymentStats.pendingCount > 0 ? '#d97706' : '#64748b',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {paymentStats.pendingCount > 0 ? <Clock size={16} /> : <CheckCircle2 size={16} />}
+              </div>
+            )}
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: paymentStats.pendingCount > 0 ? '#b45309' : '#092330' }}>
+          <div style={{ fontSize: isMobile ? '1.2rem' : '1.45rem', fontWeight: 700, color: paymentStats.pendingCount > 0 ? '#b45309' : '#092330' }}>
             {paymentStats.pendingCount}
           </div>
-          <span style={{ fontSize: '0.72rem', color: paymentStats.pendingCount > 0 ? '#d97706' : '#64748b', fontWeight: 600 }}>
-            {paymentStats.pendingCount > 0 ? 'Needs admin confirmation' : 'All transactions cleared'}
+          <span style={{ fontSize: '0.7rem', color: paymentStats.pendingCount > 0 ? '#d97706' : '#64748b', fontWeight: 500 }}>
+            {paymentStats.pendingCount > 0 ? 'Needs review' : 'All cleared'}
           </span>
         </div>
 
         {/* Active Gateway */}
         <div
           style={{
-            background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
+            background: isMobile ? '#ffffff' : 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
             borderRadius: '12px',
-            padding: '1.1rem',
-            border: '1.5px solid rgba(212, 175, 55, 0.4)',
-            boxShadow: '0 2px 10px rgba(0, 0, 0, 0.03)',
+            padding: isMobile ? '0.85rem' : '1.1rem',
+            border: isMobile ? '1px solid #e2e8f0' : '1.5px solid rgba(212, 175, 55, 0.4)',
+            boxShadow: isMobile ? 'none' : '0 2px 10px rgba(0, 0, 0, 0.03)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.35rem',
+            gap: '0.3rem',
+            minWidth: 0,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.72rem', color: '#092330', fontWeight: 700, textTransform: 'uppercase' }}>
-              Live Active UPI Gateway
-            </span>
-            <span
-              style={{
-                background: '#d1fae5',
-                color: '#047857',
-                fontSize: '0.62rem',
-                fontWeight: 700,
-                padding: '2px 6px',
-                borderRadius: '4px',
-              }}
-            >
-              LIVE
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.35rem' }}>
+            <span style={{ fontSize: '0.7rem', color: isMobile ? '#64748b' : '#092330', fontWeight: 600, textTransform: 'uppercase' }}>
+              {isMobile ? 'UPI Gateway' : 'Active UPI Gateway'}
             </span>
           </div>
           <div
             style={{
-              fontSize: '1rem',
-              fontWeight: 800,
+              fontSize: isMobile ? '0.82rem' : '1rem',
+              fontWeight: 700,
               color: '#092330',
               fontFamily: 'monospace',
-              whiteSpace: 'nowrap',
+              whiteSpace: isMobile ? 'normal' : 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
+              overflowWrap: 'anywhere',
             }}
           >
             {activePaymentMethod?.upiId || 'bamas@okhdfcbank'}
           </div>
-          <span style={{ fontSize: '0.72rem', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {activePaymentMethod?.payeeName || 'Bamas Collections Atelier'} ({activePaymentMethod?.bankName || 'HDFC'})
+          <span style={{ fontSize: '0.7rem', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {activePaymentMethod?.payeeName || 'Bamas Collections'}
           </span>
         </div>
       </div>
@@ -624,37 +603,50 @@ export function AdminPaymentsView({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          borderBottom: '1px solid #e2e8f0',
-          paddingBottom: '0.5rem',
+          borderBottom: isMobile ? 'none' : '1px solid #e2e8f0',
+          paddingBottom: isMobile ? '0' : '0.5rem',
           flexWrap: 'wrap',
           gap: '0.5rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div
+          style={{
+            display: isMobile ? 'grid' : 'flex',
+            gridTemplateColumns: isMobile ? '1fr 1fr' : undefined,
+            width: isMobile ? '100%' : 'auto',
+            alignItems: 'center',
+            gap: '0.5rem',
+            background: isMobile ? '#f1f5f9' : 'transparent',
+            padding: isMobile ? '4px' : '0',
+            borderRadius: isMobile ? '10px' : '0',
+          }}
+        >
           <button
             type="button"
             onClick={() => setSubTab('transactions')}
             style={{
-              background: subTab === 'transactions' ? '#092330' : 'transparent',
-              color: subTab === 'transactions' ? '#ffffff' : '#475569',
+              background: subTab === 'transactions' ? (isMobile ? '#ffffff' : '#092330') : 'transparent',
+              color: subTab === 'transactions' ? (isMobile ? '#092330' : '#ffffff') : '#475569',
               border: 'none',
-              padding: '0.55rem 1.15rem',
+              padding: isMobile ? '0.5rem 0.65rem' : '0.55rem 1.15rem',
               borderRadius: '8px',
-              fontSize: '0.85rem',
+              fontSize: isMobile ? '0.78rem' : '0.85rem',
               fontWeight: 600,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: '6px',
+              boxShadow: isMobile && subTab === 'transactions' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
               transition: 'all 0.15s ease',
             }}
           >
-            <CreditCard size={15} />
-            Transactions Ledger
+            <CreditCard size={14} />
+            <span>{isMobile ? 'Transactions' : 'Transactions Ledger'}</span>
             <span
               style={{
-                background: subTab === 'transactions' ? '#d4af37' : '#e2e8f0',
-                color: subTab === 'transactions' ? '#092330' : '#475569',
+                background: subTab === 'transactions' ? (isMobile ? '#f1f5f9' : '#d4af37') : '#e2e8f0',
+                color: '#092330',
                 fontSize: '0.68rem',
                 padding: '1px 6px',
                 borderRadius: '10px',
@@ -669,26 +661,28 @@ export function AdminPaymentsView({
             type="button"
             onClick={() => setSubTab('upi_gateways')}
             style={{
-              background: subTab === 'upi_gateways' ? '#092330' : 'transparent',
-              color: subTab === 'upi_gateways' ? '#ffffff' : '#475569',
+              background: subTab === 'upi_gateways' ? (isMobile ? '#ffffff' : '#092330') : 'transparent',
+              color: subTab === 'upi_gateways' ? (isMobile ? '#092330' : '#ffffff') : '#475569',
               border: 'none',
-              padding: '0.55rem 1.15rem',
+              padding: isMobile ? '0.5rem 0.65rem' : '0.55rem 1.15rem',
               borderRadius: '8px',
-              fontSize: '0.85rem',
+              fontSize: isMobile ? '0.78rem' : '0.85rem',
               fontWeight: 600,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: '6px',
+              boxShadow: isMobile && subTab === 'upi_gateways' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
               transition: 'all 0.15s ease',
             }}
           >
-            <QrCode size={15} />
-            UPI & QR Gateways (CRUD)
+            <QrCode size={14} />
+            <span>{isMobile ? 'UPI & QR' : 'UPI & QR Gateways (CRUD)'}</span>
             <span
               style={{
-                background: subTab === 'upi_gateways' ? '#d4af37' : '#e2e8f0',
-                color: subTab === 'upi_gateways' ? '#092330' : '#475569',
+                background: subTab === 'upi_gateways' ? (isMobile ? '#f1f5f9' : '#d4af37') : '#e2e8f0',
+                color: '#092330',
                 fontSize: '0.68rem',
                 padding: '1px 6px',
                 borderRadius: '10px',
@@ -700,7 +694,7 @@ export function AdminPaymentsView({
           </button>
         </div>
 
-        {subTab === 'transactions' && (
+        {subTab === 'transactions' && !isMobile && (
           <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
             Showing <strong>{filteredPayments.length}</strong> of {payments.length} transactions
           </span>
@@ -1228,11 +1222,10 @@ export function AdminPaymentsView({
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: '#092330', fontSize: '0.92rem' }}>
                 <Sparkles size={16} color="#d4af37" />
-                Live Real-Time Payment Method Gateway
+                UPI & QR Gateways
               </div>
               <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: '#64748b', maxWidth: '680px' }}>
-                Configure multiple UPI IDs and QR code images. When you activate or edit a gateway, it will
-                instantly update on the customer checkout screen in real-time.
+                Configure UPI IDs and QR codes displayed on checkout.
               </p>
             </div>
 
@@ -1309,7 +1302,7 @@ export function AdminPaymentsView({
                         }}
                       >
                         <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#10b981' }} />
-                        LIVE ACTIVE GATEWAY
+                        ACTIVE GATEWAY
                       </span>
                     ) : (
                       <span
@@ -1449,7 +1442,7 @@ export function AdminPaymentsView({
                           cursor: 'pointer',
                         }}
                       >
-                        ⚡ Make Live Gateway
+                        Set Active
                       </Button>
                     ) : (
                       <span style={{ fontSize: '0.72rem', color: '#059669', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -1649,7 +1642,7 @@ export function AdminPaymentsView({
                   type="text"
                   value={upiForm.qrCodeUrl}
                   onChange={(e) => setUpiForm((prev) => ({ ...prev, qrCodeUrl: e.target.value }))}
-                  placeholder="https://... Cloudinary or image URL"
+                  placeholder="https://... image URL"
                   style={{
                     flex: 1,
                     padding: '0.55rem 0.75rem',
@@ -1768,7 +1761,7 @@ export function AdminPaymentsView({
                 style={{ width: '16px', height: '16px', accentColor: '#d4af37' }}
               />
               <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#092330' }}>
-                Set as Active Live Gateway immediately
+                Set as active gateway on save
               </span>
             </label>
 

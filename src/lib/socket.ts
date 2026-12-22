@@ -36,11 +36,20 @@ export function getSocket(): Socket {
   if (!socket) {
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL;
     if (!socketUrl) {
-      // Standalone Next.js mode: persistent socket server is optional
-      // Provide an in-memory event bus so components continue functioning smoothly
+      // Standalone Next.js mode: use Server-Sent Events (/api/realtime) + in-memory event bus
       const listeners: Record<string, Function[]> = {};
+      const dispatch = (event: string, data: any) => {
+        (listeners[event] || []).forEach((cb) => {
+          try {
+            cb(data);
+          } catch {
+            // Non-blocking
+          }
+        });
+      };
+
       const mockSocket: any = {
-        id: 'local-session',
+        id: 'sse-session',
         connected: true,
         on: (event: string, callback: Function) => {
           if (!listeners[event]) listeners[event] = [];
@@ -53,12 +62,42 @@ export function getSocket(): Socket {
           return mockSocket;
         },
         emit: (event: string, ...args: any[]) => {
-          (listeners[event] || []).forEach((cb) => cb(...args));
+          dispatch(event, args[0]);
           return mockSocket;
         },
-        disconnect: () => mockSocket,
-        connect: () => mockSocket,
+        disconnect: () => {
+          if (mockSocket._es) {
+            mockSocket._es.close();
+            mockSocket._es = null;
+          }
+        },
+        connect: () => {
+          if (typeof EventSource === 'undefined' || mockSocket._es) return;
+          const es = new EventSource('/api/realtime');
+          const bind = (sseEvent: string, windowEvent: string) => {
+            es.addEventListener(sseEvent, (ev: MessageEvent) => {
+              try {
+                const detail = JSON.parse(ev.data);
+                dispatch(sseEvent, detail);
+                window.dispatchEvent(new CustomEvent(windowEvent, { detail }));
+              } catch {
+                // Ignore malformed payload
+              }
+            });
+          };
+          bind('notification:new', 'bamas_notification_received');
+          bind('order:new', 'bamas_order_created');
+          bind('order:updated', 'bamas_order_updated');
+          bind('order:deleted', 'bamas_order_deleted');
+          bind('inquiry:new', 'bamas_inquiry_created');
+          bind('inquiry:updated', 'bamas_inquiry_updated');
+          bind('product:updated', 'bamas_product_updated');
+          bind('payment:updated', 'bamas_payment_config_updated');
+          bind('config:updated', 'bamas_config_updated');
+          mockSocket._es = es;
+        },
       };
+      mockSocket.connect();
       socket = mockSocket;
       return socket as Socket;
     }
@@ -196,23 +235,13 @@ export function getSocket(): Socket {
  */
 export function refreshSocketAuth() {
   if (typeof window === 'undefined') return;
-  try {
-    const token = localStorage.getItem('bamas_token');
-    if (socket) {
-      if ('auth' in socket) {
-        socket.auth = { token: token || '' };
-      }
-      if (typeof socket.disconnect === 'function') {
-        socket.disconnect();
-      }
-      if (typeof socket.connect === 'function') {
-        socket.connect();
-      }
-    } else {
-      getSocket();
-    }
-  } catch (err) {
-    console.warn('Socket refresh non-fatal warning:', err);
+  const token = localStorage.getItem('bamas_token');
+  if (socket) {
+    socket.auth = { token: token || '' };
+    if (typeof socket.disconnect === 'function') socket.disconnect();
+    if (typeof socket.connect === 'function') socket.connect();
+  } else {
+    getSocket();
   }
 }
 

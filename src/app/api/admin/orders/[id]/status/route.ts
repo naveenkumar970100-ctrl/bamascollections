@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { connectDB } from '@/lib/mongodb';
 import { Order } from '@/models/Order';
 import { getAuthUser } from '@/lib/auth';
+import { emitRealtime } from '@/lib/realtime-bus';
 
 export async function PUT(
   req: NextRequest,
@@ -27,6 +28,7 @@ export async function PUT(
       return NextResponse.json({ success: false, message: 'Order not found' }, { status: 404 });
     }
 
+    emitRealtime('order:updated', order);
     return NextResponse.json({ success: true, data: order });
   } catch (error: any) {
     return NextResponse.json({ success: false, message: error.message }, { status: 500 });

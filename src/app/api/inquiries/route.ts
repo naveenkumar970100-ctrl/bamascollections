@@ -3,6 +3,7 @@ import connectDB from '@/lib/mongodb';
 import Inquiry from '@/models/Inquiry';
 import Notification from '@/models/Notification';
 import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
+import { emitRealtime } from '@/lib/realtime-bus';
 
 export async function GET(req: NextRequest) {
   try {
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest) {
     });
 
     try {
-      await Notification.create({
+      const notif = await Notification.create({
         recipientRole: 'admin',
         sender: user ? user._id : null,
         senderName: name.trim(),
@@ -71,9 +72,12 @@ export async function POST(req: NextRequest) {
         type: 'inquiry',
         targetUrl: '/admin',
       });
+      emitRealtime('notification:new', notif);
     } catch {
       // Non-blocking
     }
+
+    emitRealtime('inquiry:new', inquiry);
 
     return jsonResponse(
       {

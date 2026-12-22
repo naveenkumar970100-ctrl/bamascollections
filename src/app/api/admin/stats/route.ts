@@ -27,15 +27,17 @@ export async function GET(req: NextRequest) {
       Order.countDocuments(),
       Product.countDocuments(),
       Inquiry.countDocuments(),
-      Order.find({}).select('totalPrice createdAt status isPaid'),
+      Order.find({}).select('totalPrice createdAt status isPaid').lean(),
       Order.find({})
         .sort({ createdAt: -1 })
         .limit(10)
-        .populate('user', 'name email'),
+        .populate('user', 'name email')
+        .lean(),
       User.find({ role: 'customer' })
         .sort({ createdAt: -1 })
         .limit(10)
-        .select('name email phone createdAt'),
+        .select('name email phone createdAt')
+        .lean(),
     ]);
 
     const totalRevenue = orders

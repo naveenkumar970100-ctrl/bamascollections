@@ -1,7 +1,6 @@
-'use client';
+﻿'use client';
 import { Link } from '@/lib/router-shim';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import {
   Mail,
   Phone,
@@ -31,18 +30,6 @@ const toSrc = (img: any): string => (typeof img === 'string' ? img : img?.src ||
 
 export default function ContactPage() {
   const { user } = useCustomer();
-
-  const { data: configResp } = useQuery({
-    queryKey: ['siteConfig'],
-    queryFn: () => api.siteConfig.get(),
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
-    retry: 1,
-  });
-
-  const supportEmail = configResp?.data?.contactEmail || 'support@bamascollections.com';
-  const supportPhone = configResp?.data?.contactPhone || '+91 98765 43210';
 
   const [formData, setFormData] = useState({
     name: user?.name || '',
@@ -129,393 +116,126 @@ export default function ContactPage() {
   };
 
   return (
-    <main style={{ background: 'var(--background)', color: 'var(--foreground)', overflowX: 'hidden', width: '100%' }}>
-      {/* Hero Header */}
-      <section
+    <main
+      style={{
+        background: '#ffffff',
+        color: '#092330',
+        overflowX: 'hidden',
+        width: '100%',
+        maxWidth: '1080px',
+        margin: '0 auto',
+        padding: '1.25rem 1rem 4rem',
+        fontFamily: 'Manrope, sans-serif',
+      }}
+    >
+      {/* Clean Page Header */}
+      <div style={{ marginBottom: '1.5rem' }}>
+        <h1
+          style={{
+            margin: '0 0 0.35rem',
+            fontFamily: 'Cormorant Garamond, serif',
+            fontSize: 'clamp(1.75rem, 3.5vw, 2.35rem)',
+            fontWeight: 600,
+            color: '#092330',
+          }}
+        >
+          Contact & Support
+        </h1>
+        <p style={{ margin: 0, fontSize: '0.9rem', color: '#64748b' }}>
+          Have a question about a saree, order, or appointment? Send us a message below.
+        </p>
+      </div>
+
+      {/* Main 2-Column Support Layout */}
+      <div
         style={{
-          background: 'linear-gradient(180deg, #061821 0%, #0a2432 100%)',
-          color: '#f8fafc',
-          padding: '70px 24px 80px',
-          textAlign: 'center',
-          borderBottom: '1px solid rgba(212, 175, 55, 0.3)',
-          position: 'relative',
-          overflow: 'hidden',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
+          gap: '1.5rem',
+          alignItems: 'start',
+          marginBottom: '2.5rem',
         }}
       >
+        {/* Left Column: Simple Inquiry Form */}
         <div
           style={{
-            position: 'absolute',
-            inset: 0,
-            opacity: 0.12,
-            backgroundImage: `url(${typeof hero === 'string' ? hero : (hero as any)?.src || '/assets/saree-hero.jpg'})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            filter: 'blur(3px)',
-            pointerEvents: 'none',
-          }}
-        />
-
-        <div style={{ maxWidth: '820px', margin: '0 auto', position: 'relative', zIndex: 2 }}>
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '6px 16px',
-              background: 'rgba(212, 175, 55, 0.12)',
-              border: '1px solid rgba(212, 175, 55, 0.35)',
-              borderRadius: '9999px',
-              fontSize: '0.8rem',
-              color: 'var(--gold)',
-              fontWeight: 600,
-              letterSpacing: '1px',
-              textTransform: 'uppercase',
-              marginBottom: '18px',
-            }}
-          >
-            <Sparkles size={14} /> Personal Concierge & Consultations
-          </div>
-
-          <h1
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 'clamp(2.5rem, 5vw, 3.8rem)',
-              lineHeight: 1.15,
-              margin: '0 0 16px',
-              color: '#ffffff',
-              fontWeight: 500,
-            }}
-          >
-            Connect With Bamas
-          </h1>
-
-          <p
-            style={{
-              fontSize: '1.05rem',
-              lineHeight: 1.7,
-              opacity: 0.88,
-              maxWidth: '620px',
-              margin: '0 auto',
-              fontWeight: 400,
-            }}
-          >
-            Whether you desire bespoke bridal styling, guidance on authentic handloom zari, or wish to schedule a private studio viewing — our styling team welcomes your conversation.
-          </p>
-        </div>
-      </section>
-
-      {/* 4 Luxury Contact Cards */}
-      {/* Luxury Contact Cards */}
-      <section style={{ maxWidth: '1280px', margin: '-40px auto 60px', padding: '0 24px', position: 'relative', zIndex: 10 }}>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
-            gap: '20px',
+            background: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderRadius: '14px',
+            padding: 'clamp(1.15rem, 3vw, 1.75rem)',
           }}
         >
-          {/* Card 1: Official Support Mail (Sole Digital Support Option) */}
-          <div
+          <h2
             style={{
-              background: 'var(--card)',
-              border: '1.5px solid rgba(212, 175, 55, 0.45)',
-              borderRadius: '12px',
-              padding: '28px 24px',
-              boxShadow: '0 12px 30px rgba(0,0,0,0.06)',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              transition: 'transform 0.3s ease, border-color 0.3s ease',
+              margin: '0 0 1rem',
+              fontSize: '1.1rem',
+              fontWeight: 700,
+              color: '#092330',
             }}
           >
-            <div>
-              <div
-                style={{
-                  width: '46px',
-                  height: '46px',
-                  borderRadius: '10px',
-                  background: 'rgba(212, 175, 55, 0.15)',
-                  color: 'var(--gold)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginBottom: '16px',
-                }}
-              >
-                <Mail size={22} />
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-                <h3 style={{ margin: 0, fontSize: '1.25rem', fontFamily: 'var(--font-display)', fontWeight: 600 }}>
-                  Official Support Mail
-                </h3>
-                <span
-                  style={{
-                    display: 'inline-block',
-                    width: '8px',
-                    height: '8px',
-                    borderRadius: '50%',
-                    background: '#22c55e',
-                  }}
-                  title="Active Support Desk"
-                />
-              </div>
-              <p style={{ margin: '0 0 16px', fontSize: '0.88rem', color: 'var(--muted-foreground)', lineHeight: 1.5 }}>
-                Direct email desk for handloom inquiries, order updates, bespoke bridal styling, and customer assistance.
-              </p>
-            </div>
-            <a
-              href={`mailto:${supportEmail}`}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                padding: '11px 18px',
-                borderRadius: '6px',
-                background: 'var(--primary)',
-                color: '#ffffff',
-                fontWeight: 600,
-                fontSize: '0.9rem',
-                textDecoration: 'none',
-                border: '1px solid rgba(212, 175, 55, 0.4)',
-                boxShadow: '0 4px 14px rgba(9, 35, 48, 0.2)',
-              }}
-            >
-              <Mail size={16} /> {supportEmail} <ArrowUpRight size={15} />
-            </a>
-          </div>
-
-          {/* Card 2: Heritage Weave Studio */}
-          <div
-            style={{
-              background: 'var(--card)',
-              border: '1px solid rgba(212, 175, 55, 0.3)',
-              borderRadius: '12px',
-              padding: '28px 24px',
-              boxShadow: '0 12px 30px rgba(0,0,0,0.06)',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-            }}
-          >
-            <div>
-              <div
-                style={{
-                  width: '46px',
-                  height: '46px',
-                  borderRadius: '10px',
-                  background: 'rgba(212, 175, 55, 0.15)',
-                  color: 'var(--gold)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginBottom: '16px',
-                }}
-              >
-                <MapPin size={22} />
-              </div>
-              <h3 style={{ margin: '0 0 6px', fontSize: '1.25rem', fontFamily: 'var(--font-display)', fontWeight: 600 }}>
-                Heritage Weave Studio
-              </h3>
-              <p style={{ margin: '0 0 16px', fontSize: '0.88rem', color: 'var(--muted-foreground)', lineHeight: 1.5 }}>
-                42 Silk Weaver's Lane, Jubilee Hills, Hyderabad, Telangana 500033
-              </p>
-            </div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--muted-foreground)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Clock size={14} style={{ color: 'var(--gold)' }} /> Mon – Sat: 10:30 AM – 8:00 PM
-            </div>
-          </div>
-
-          {/* Card 3: Certified Silk Mark */}
-          <div
-            style={{
-              background: 'var(--card)',
-              border: '1px solid rgba(212, 175, 55, 0.3)',
-              borderRadius: '12px',
-              padding: '28px 24px',
-              boxShadow: '0 12px 30px rgba(0,0,0,0.06)',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-            }}
-          >
-            <div>
-              <div
-                style={{
-                  width: '46px',
-                  height: '46px',
-                  borderRadius: '10px',
-                  background: 'rgba(212, 175, 55, 0.15)',
-                  color: 'var(--gold)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginBottom: '16px',
-                }}
-              >
-                <Award size={22} />
-              </div>
-              <h3 style={{ margin: '0 0 6px', fontSize: '1.25rem', fontFamily: 'var(--font-display)', fontWeight: 600 }}>
-                Certified Silk Mark
-              </h3>
-              <p style={{ margin: '0 0 16px', fontSize: '0.88rem', color: 'var(--muted-foreground)', lineHeight: 1.5 }}>
-                100% genuine pure mulberry silk and authentic gold zari tested for heritage heirlooms.
-              </p>
-            </div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--gold)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <ShieldCheck size={16} /> Certified Handloom Guarantee
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Main Form and Editorial Grid */}
-      <section style={{ maxWidth: '1280px', margin: '0 auto 80px', padding: '0 24px' }}>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
-            gap: '40px',
-            alignItems: 'start',
-          }}
-        >
-          {/* Left Column: Real-Time Form */}
-          <div
-            style={{
-              background: 'var(--card)',
-              border: '1px solid var(--border)',
-              borderRadius: '16px',
-              padding: 'clamp(24px, 4vw, 40px)',
-              boxShadow: '0 20px 50px rgba(0,0,0,0.05)',
-            }}
-          >
-            <div style={{ marginBottom: '28px' }}>
-              <span
-                style={{
-                  fontFamily: 'var(--font-sans)',
-                  fontSize: '0.75rem',
-                  textTransform: 'uppercase',
-                  color: 'var(--gold)',
-                  fontWeight: 700,
-                  letterSpacing: '1.5px',
-                  display: 'block',
-                  marginBottom: '6px',
-                }}
-              >
-                Send Us An Inquiry
-              </span>
-              <h2
-                style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: '2rem',
-                  lineHeight: 1.2,
-                  margin: '0 0 8px',
-                }}
-              >
-                Consult Our Drape Specialist
-              </h2>
-              <p style={{ fontSize: '0.9rem', color: 'var(--muted-foreground)', margin: 0 }}>
-                Submissions are received in real-time by our styling team with immediate notification.
-              </p>
-            </div>
+            Send a Message
+          </h2>
 
             {submittedInquiry ? (
               /* Success Confirmation Card */
               <div
                 style={{
-                  background: 'linear-gradient(180deg, rgba(212, 175, 55, 0.08) 0%, rgba(6, 24, 33, 0.04) 100%)',
-                  border: '1.5px solid rgba(212, 175, 55, 0.5)',
+                  background: '#f8fafc',
+                  border: '1px solid #e2e8f0',
                   borderRadius: '12px',
-                  padding: '32px 24px',
+                  padding: '28px 20px',
                   textAlign: 'center',
                 }}
               >
                 <div
                   style={{
-                    width: '60px',
-                    height: '60px',
+                    width: '48px',
+                    height: '48px',
                     borderRadius: '50%',
-                    background: 'rgba(212, 175, 55, 0.2)',
-                    color: 'var(--gold)',
+                    background: '#ecfdf5',
+                    color: '#059669',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    margin: '0 auto 16px',
+                    margin: '0 auto 12px',
                   }}
                 >
-                  <CheckCircle2 size={32} />
+                  <CheckCircle2 size={26} />
                 </div>
 
                 <h3
                   style={{
-                    fontFamily: 'var(--font-display)',
-                    fontSize: '1.8rem',
-                    margin: '0 0 8px',
-                    color: 'var(--foreground)',
+                    fontFamily: 'Cormorant Garamond, serif',
+                    fontSize: '1.5rem',
+                    margin: '0 0 6px',
+                    color: '#092330',
                   }}
                 >
-                  Inquiry Received
+                  Message Received
                 </h3>
 
                 <p
                   style={{
-                    fontSize: '0.92rem',
-                    color: 'var(--muted-foreground)',
-                    lineHeight: 1.6,
-                    maxWidth: '460px',
-                    margin: '0 auto 20px',
+                    fontSize: '0.88rem',
+                    color: '#64748b',
+                    lineHeight: 1.5,
+                    maxWidth: '420px',
+                    margin: '0 auto 16px',
                   }}
                 >
-                  Thank you, <strong style={{ color: 'var(--foreground)' }}>{formData.name}</strong>. Your consultation request for <strong style={{ color: 'var(--gold)' }}>{formData.sareeInterest}</strong> has been logged in real-time.
+                  Thank you, <strong style={{ color: '#092330' }}>{formData.name}</strong>. We have received your inquiry about <strong>{formData.sareeInterest}</strong> and will reply shortly.
                 </p>
 
-                <div
+                <Button
+                  variant="outline"
+                  onClick={handleReset}
                   style={{
-                    display: 'inline-block',
-                    padding: '6px 14px',
-                    background: 'var(--secondary)',
-                    borderRadius: '6px',
-                    fontSize: '0.78rem',
-                    color: 'var(--muted-foreground)',
-                    marginBottom: '24px',
-                    fontFamily: 'monospace',
+                    borderColor: '#cbd5e1',
+                    fontSize: '0.84rem',
                   }}
                 >
-                  Ref ID: BAMAS-INQ-{(submittedInquiry._id || '').slice(-6).toUpperCase() || 'LIVE'}
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxWidth: '320px', margin: '0 auto' }}>
-                  <a
-                    href="mailto:support@bamascollections.com"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px',
-                      padding: '12px 20px',
-                      borderRadius: '6px',
-                      background: 'var(--primary)',
-                      color: '#ffffff',
-                      fontWeight: 600,
-                      fontSize: '0.9rem',
-                      textDecoration: 'none',
-                      border: '1px solid rgba(212, 175, 55, 0.4)',
-                    }}
-                  >
-                    <Mail size={16} /> Email Support Team <ArrowUpRight size={16} />
-                  </a>
-
-                  <Button
-                    variant="outline"
-                    onClick={handleReset}
-                    style={{
-                      borderColor: 'var(--border)',
-                      fontSize: '0.85rem',
-                    }}
-                  >
-                    Submit Another Inquiry
-                  </Button>
-                </div>
+                  Send Another Message
+                </Button>
               </div>
             ) : (
               /* Real-time Interactive Form */
@@ -768,66 +488,28 @@ export default function ContactPage() {
                   )}
                 </div>
 
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '6px' }}>
-                    Method of Response
-                  </label>
-                  <div
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '8px 14px',
-                      background: 'rgba(212, 175, 55, 0.08)',
-                      border: '1px solid rgba(212, 175, 55, 0.35)',
-                      borderRadius: '6px',
-                      fontSize: '0.86rem',
-                      color: 'var(--foreground)',
-                      fontWeight: 600,
-                    }}
-                  >
-                    <Mail size={16} style={{ color: 'var(--gold)' }} />
-                    <span>Official Support Email (support@bamascollections.com)</span>
-                  </div>
-                </div>
-
                 <Button
                   type="submit"
                   disabled={submitting}
                   style={{
-                    background: 'var(--primary)',
-                    color: 'var(--primary-foreground)',
-                    height: '48px',
-                    fontSize: '0.92rem',
+                    background: '#092330',
+                    color: '#ffffff',
+                    height: '44px',
+                    fontSize: '0.9rem',
                     fontWeight: 600,
-                    borderRadius: '6px',
-                    border: '1px solid var(--gold)',
+                    borderRadius: '8px',
+                    border: 'none',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '10px',
-                    marginTop: '8px',
+                    gap: '8px',
+                    marginTop: '4px',
                     cursor: submitting ? 'not-allowed' : 'pointer',
-                    boxShadow: '0 4px 14px rgba(212, 175, 55, 0.25)',
                   }}
                 >
-                  {submitting ? (
+                  {submitting ? 'Sending...' : (
                     <>
-                      <div
-                        style={{
-                          width: '16px',
-                          height: '16px',
-                          border: '2px solid rgba(255,255,255,0.3)',
-                          borderTopColor: '#ffffff',
-                          borderRadius: '50%',
-                          animation: 'spin 0.8s linear infinite',
-                        }}
-                      />
-                      Transmitting Inquiry...
-                    </>
-                  ) : (
-                    <>
-                      <Send size={16} /> Send Real-Time Inquiry
+                      <Send size={15} /> Send Message
                     </>
                   )}
                 </Button>
@@ -835,214 +517,121 @@ export default function ContactPage() {
             )}
           </div>
 
-          {/* Right Column: Editorial Visual & Studio Details */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '30px' }}>
+          {/* Right Column: Simple Contact Details */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div
               style={{
-                borderRadius: '16px',
-                overflow: 'hidden',
-                position: 'relative',
-                border: '1px solid rgba(212, 175, 55, 0.3)',
-                boxShadow: '0 16px 40px rgba(0,0,0,0.1)',
-                height: '380px',
-              }}
-            >
-              <img
-                src={toSrc(maroon)}
-                alt="Bamas Silk Studio"
-                loading="lazy"
-                decoding="async"
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'cover',
-                  objectPosition: 'center 20%',
-                }}
-              />
-              <div
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  background: 'linear-gradient(180deg, transparent 40%, rgba(6, 24, 33, 0.95) 100%)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'flex-end',
-                  padding: '28px',
-                  color: '#ffffff',
-                }}
-              >
-                <span
-                  style={{
-                    color: 'var(--gold)',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '1px',
-                    marginBottom: '4px',
-                  }}
-                >
-                  The Atelier Experience
-                </span>
-                <h3
-                  style={{
-                    fontFamily: 'var(--font-display)',
-                    fontSize: '1.6rem',
-                    margin: '0 0 6px',
-                  }}
-                >
-                  Private Bridal Viewings
-                </h3>
-                <p style={{ margin: 0, fontSize: '0.85rem', opacity: 0.9, lineHeight: 1.5 }}>
-                  Experience our curated heirloom Banarasi and Kanchipuram bridal silks with dedicated draping specialists in Hyderabad.
-                </p>
-              </div>
-            </div>
-
-            {/* Quick Guarantees Strip */}
-            <div
-              style={{
-                background: 'var(--card)',
-                border: '1px solid var(--border)',
-                borderRadius: '12px',
-                padding: '24px',
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(min(180px, 100%), 1fr))',
-                gap: '20px',
-              }}
-            >
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                <Clock size={20} style={{ color: 'var(--gold)', flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <h4 style={{ margin: '0 0 4px', fontSize: '0.92rem', fontWeight: 600 }}>Fast Response</h4>
-                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--muted-foreground)' }}>
-                    Replies within 2 to 4 hours via official support email.
-                  </p>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                <Gem size={20} style={{ color: 'var(--gold)', flexShrink: 0, marginTop: '2px' }} />
-                <div>
-                  <h4 style={{ margin: '0 0 4px', fontSize: '0.92rem', fontWeight: 600 }}>Heirloom Guidance</h4>
-                  <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--muted-foreground)' }}>
-                    Silk purity, zari testing, and color coordination advice.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Direct Support Mail Callout Banner */}
-            <div
-              style={{
-                background: 'linear-gradient(135deg, rgba(212, 175, 55, 0.12) 0%, rgba(6, 24, 33, 0.05) 100%)',
-                border: '1px solid rgba(212, 175, 55, 0.35)',
-                borderRadius: '12px',
-                padding: '20px 24px',
+                background: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '14px',
+                padding: '1.25rem',
                 display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '16px',
+                flexDirection: 'column',
+                gap: '1rem',
               }}
             >
-              <div style={{ minWidth: 0 }}>
-                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--gold)', display: 'block' }}>
-                  Need Direct Support?
-                </span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--foreground)', wordBreak: 'break-word', display: 'block' }}>
-                  Email: {supportEmail}
-                </span>
-                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--muted-foreground)', display: 'block', marginTop: '2px' }}>
-                  Phone: {supportPhone}
-                </span>
+              <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#092330' }}>
+                Direct Contact
+              </h2>
+
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
+                <Mail size={18} color="#092330" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '0.76rem', color: '#64748b', fontWeight: 600 }}>Support Email</div>
+                  <a
+                    href="mailto:support@bamascollections.com"
+                    style={{
+                      fontSize: '0.9rem',
+                      fontWeight: 600,
+                      color: '#092330',
+                      textDecoration: 'none',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    support@bamascollections.com
+                  </a>
+                </div>
               </div>
-              <a
-                href={`mailto:${supportEmail}`}
-                style={{
-                  background: 'var(--primary)',
-                  color: '#ffffff',
-                  padding: '8px 16px',
-                  borderRadius: '6px',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  flexShrink: 0,
-                  border: '1px solid rgba(212, 175, 55, 0.4)',
-                }}
-              >
-                <Mail size={14} /> Send Email <ArrowUpRight size={14} />
-              </a>
+
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
+                <MapPin size={18} color="#092330" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <div>
+                  <div style={{ fontSize: '0.76rem', color: '#64748b', fontWeight: 600 }}>Studio Address</div>
+                  <div style={{ fontSize: '0.86rem', color: '#334155', lineHeight: 1.45 }}>
+                    42 Silk Weaver&apos;s Lane, Jubilee Hills, Hyderabad 500033
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
+                <Clock size={18} color="#092330" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <div>
+                  <div style={{ fontSize: '0.76rem', color: '#64748b', fontWeight: 600 }}>Hours</div>
+                  <div style={{ fontSize: '0.86rem', color: '#334155' }}>
+                    Mon – Sat, 10:30 AM – 8:00 PM
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+      </div>
 
-      {/* Frequently Asked Inquiries Accordion */}
-      <section
-        style={{
-          maxWidth: '1000px',
-          margin: '0 auto 100px',
-          padding: '0 24px',
-        }}
-      >
-        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <span
-            style={{
-              fontFamily: 'var(--font-sans)',
-              fontSize: '0.75rem',
-              textTransform: 'uppercase',
-              color: 'var(--gold)',
-              fontWeight: 700,
-              letterSpacing: '1.5px',
-              display: 'block',
-              marginBottom: '6px',
-            }}
-          >
-            Instant Answers
-          </span>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '2.2rem', margin: 0 }}>
-            Frequently Asked Concierge Questions
-          </h2>
-        </div>
+      {/* Simple FAQ Section */}
+      <section>
+        <h2
+          style={{
+            margin: '0 0 0.85rem',
+            fontFamily: 'Cormorant Garamond, serif',
+            fontSize: '1.5rem',
+            fontWeight: 600,
+            color: '#092330',
+          }}
+        >
+          Frequently Asked Questions
+        </h2>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
           {[
             {
               q: 'How do video drape appointments work?',
-              a: 'Once you submit your inquiry or reach out to our support email desk, our senior stylist will schedule a private 20-minute video call to show you sarees draped on mannequins under natural studio lighting, detail the zari borders, and answer any styling queries.',
+              a: 'Submit an inquiry or email us and our stylist will schedule a 20-minute video call to show sarees under natural lighting.',
             },
             {
-              q: 'Are your sarees accompanied by a Silk Mark certificate?',
-              a: 'Yes, all pure silk sarees in our collection carry the certified Silk Mark tag issued by the Silk Mark Organisation of India, guaranteeing 100% natural pure mulberry silk.',
+              q: 'Do sarees include a Silk Mark certificate?',
+              a: 'Yes, all pure silk sarees carry the certified Silk Mark tag guaranteeing 100% pure mulberry silk.',
             },
             {
-              q: 'Can I request customized blouse stitching and fall/pico?',
-              a: 'Certainly. All saree orders can be customized with complimentary fall and edge finishing. Bespoke blouse stitching can also be arranged with your measurements before dispatch.',
+              q: 'Can I request fall/pico or blouse stitching?',
+              a: 'Yes, fall and pico finishing can be requested, and custom blouse stitching can be arranged before dispatch.',
             },
             {
               q: 'Do you deliver across India and internationally?',
-              a: 'Yes, we offer insured express shipping across all major Indian pincodes (delivery in 2–4 business days) and international worldwide delivery (5–7 business days).',
+              a: 'Yes, we offer insured shipping across India (2–4 business days) and worldwide delivery (5–7 business days).',
             },
           ].map((item, idx) => (
-            <div
+            <details
               key={idx}
               style={{
-                background: 'var(--card)',
-                border: '1px solid var(--border)',
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
                 borderRadius: '10px',
-                padding: '20px 24px',
+                padding: '0.85rem 1rem',
               }}
             >
-              <h3 style={{ margin: '0 0 8px', fontSize: '1.1rem', fontFamily: 'var(--font-display)', fontWeight: 600 }}>
+              <summary
+                style={{
+                  fontSize: '0.92rem',
+                  fontWeight: 600,
+                  color: '#092330',
+                  cursor: 'pointer',
+                }}
+              >
                 {item.q}
-              </h3>
-              <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--muted-foreground)', lineHeight: 1.6 }}>
+              </summary>
+              <p style={{ margin: '0.55rem 0 0', fontSize: '0.85rem', color: '#64748b', lineHeight: 1.55 }}>
                 {item.a}
               </p>
-            </div>
+            </details>
           ))}
         </div>
       </section>

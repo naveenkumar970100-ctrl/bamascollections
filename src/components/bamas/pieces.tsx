@@ -64,7 +64,10 @@ export function Pieces({
       },
       1
     );
-    window.location.href = '/cart';
+    const id = p.id || p._id || p.slug;
+    setAddedId(id);
+    setTimeout(() => setAddedId((prev) => (prev === id ? null : prev)), 2000);
+    setCartDrawerOpen(true);
   }
 
   function handleBuyNow(p: any) {
@@ -402,7 +405,7 @@ export function Pieces({
                           gap: '0.25rem',
                         }}
                       >
-                        <CheckCircle2 size={16} /> Inquiry recorded in database!
+                        <CheckCircle2 size={16} /> Inquiry sent!
                       </p>
                     )}
                     <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.25rem' }}>

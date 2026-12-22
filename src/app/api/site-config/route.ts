@@ -2,18 +2,26 @@ import { NextRequest } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import SiteConfig from '@/models/SiteConfig';
 import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
-import { ensureCloudinaryUrl } from '@/lib/cloudinary';
+import { emitRealtime } from '@/lib/realtime-bus';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
     await connectDB();
-    let config = await SiteConfig.findOne();
+    let config = await SiteConfig.findOne().lean();
     if (!config) {
-      config = await SiteConfig.create({});
+      config = (await SiteConfig.create({})).toObject();
     }
-    return jsonResponse({ data: config });
+    return Response.json(
+      { success: true, data: config },
+      {
+        status: 200,
+        headers: {
+          'Cache-Control': 'no-store, max-age=0',
+        },
+      }
+    );
   } catch (error: any) {
     return errorResponse(error.message, 500);
   }
@@ -28,13 +36,6 @@ export async function PUT(req: NextRequest) {
     }
 
     const body = await req.json();
-    if (body.logoUrl) {
-      body.logoUrl = await ensureCloudinaryUrl(body.logoUrl, 'bamascollections/branding');
-    }
-    if (body.heroBannerUrl) {
-      body.heroBannerUrl = await ensureCloudinaryUrl(body.heroBannerUrl, 'bamascollections/branding');
-    }
-
     let config = await SiteConfig.findOne();
     if (!config) {
       config = await SiteConfig.create(body);
@@ -42,6 +43,7 @@ export async function PUT(req: NextRequest) {
       config = await SiteConfig.findByIdAndUpdate(config._id, body, { new: true });
     }
 
+    emitRealtime('config:updated', config);
     return jsonResponse({ data: config, message: 'Site configuration updated' });
   } catch (error: any) {
     return errorResponse(error.message, 500);

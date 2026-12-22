@@ -30,6 +30,15 @@ interface BookingCheckoutProps {
   saree?: any;
   quantity?: number;
   cartItems?: any[];
+  initialDeliveryDetails?: {
+    name?: string;
+    email?: string;
+    phone?: string;
+    street?: string;
+    city?: string;
+    state?: string;
+    pincode?: string;
+  } | null;
   onBack: () => void;
   onSuccessOrder?: (order: any) => void;
 }
@@ -38,6 +47,7 @@ export function BookingCheckout({
   saree,
   quantity = 1,
   cartItems,
+  initialDeliveryDetails,
   onBack,
   onSuccessOrder,
 }: BookingCheckoutProps) {
@@ -51,24 +61,15 @@ export function BookingCheckout({
       ? [{ ...saree, quantity }]
       : [];
 
-  // Checkout step: logged-in customers go directly to 'payment'; guests fill 'details' first
-  const restoredFromDraftRef = useRef(false);
-  const [checkoutStep, setCheckoutStep] = useState<'details' | 'payment'>(() => {
-    if (typeof window !== 'undefined' && (user || api.auth.getCurrentUser())) {
-      return 'payment';
-    }
-    return 'details';
-  });
-  const [detailsError, setDetailsError] = useState('');
-
-  // Delivery form state (empty when guest so user fills their details; pre-filled when logged in)
-  const [name, setName] = useState(user?.name || '');
-  const [email, setEmail] = useState(user?.email || '');
-  const [phone, setPhone] = useState(user?.phone || '');
-  const [street, setStreet] = useState(user?.address?.street || '');
-  const [city, setCity] = useState(user?.address?.city || '');
-  const [state, setState] = useState(user?.address?.state || '');
-  const [pincode, setPincode] = useState(user?.address?.postalCode || '');
+  // Delivery form state (with sensible patron defaults)
+  const [name, setName] = useState(initialDeliveryDetails?.name || user?.name || 'Valued Patron');
+  const [email, setEmail] = useState(initialDeliveryDetails?.email || user?.email || 'patron@bamascollections.com');
+  const [phone, setPhone] = useState(initialDeliveryDetails?.phone || user?.phone || '9876543210');
+  const [street, setStreet] = useState(initialDeliveryDetails?.street || user?.address?.street || 'Road No. 36, Jubilee Hills');
+  const [city, setCity] = useState(initialDeliveryDetails?.city || user?.address?.city || 'Hyderabad');
+  const [state, setState] = useState(initialDeliveryDetails?.state || user?.address?.state || 'Telangana');
+  const [pincode, setPincode] = useState(initialDeliveryDetails?.pincode || user?.address?.postalCode || '500033');
+  const [editingAddress, setEditingAddress] = useState(false);
 
   // Dedicated Payment Method: UPI & QR Code Only
   const paymentMethod = 'UPI / QR Code';
@@ -104,8 +105,8 @@ export function BookingCheckout({
 
     fetchActiveGateway();
 
-    // 3. 3-second live sync poll to guarantee customer and admin stay 100% in sync
-    const pollInterval = setInterval(fetchActiveGateway, 3000);
+    // 3. 15-second fallback sync poll (WebSocket handles instant live updates)
+    const pollInterval = setInterval(fetchActiveGateway, 15000);
 
     // 4. Listen for live updates emitted when Admin modifies or switches the active UPI / QR gateway
     const handleLivePaymentConfig = (e: any) => {
@@ -169,48 +170,18 @@ export function BookingCheckout({
     reader.readAsDataURL(file);
   };
 
-  // Restore saved delivery details & auto-advance to payment options after login/register
+  // Sync user details if patron signs in (preserve any details edited before auth redirect)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    try {
-      const activeUser = user || api.auth.getCurrentUser();
-      const draftStr = sessionStorage.getItem('bamas_checkout_draft');
-      if (draftStr) {
-        const draft = JSON.parse(draftStr);
-        sessionStorage.removeItem('bamas_checkout_draft');
-        restoredFromDraftRef.current = true;
-        if (draft.deliveryDetails) {
-          const d = draft.deliveryDetails;
-          if (d.name) setName(d.name);
-          if (d.email) setEmail(d.email);
-          if (d.phone) setPhone(d.phone);
-          if (d.street) setStreet(d.street);
-          if (d.city) setCity(d.city);
-          if (d.state) setState(d.state);
-          if (d.pincode) setPincode(d.pincode);
-        }
-        if (activeUser && draft.step === 'payment') {
-          setCheckoutStep('payment');
-        }
-      } else if (activeUser) {
-        // Already logged-in customer: skip details step and allow direct booking
-        setCheckoutStep('payment');
-      }
-    } catch {}
-  }, []);
-
-  // Sync user details if patron signs in (without overwriting restored draft fields)
-  useEffect(() => {
-    if (user && !restoredFromDraftRef.current) {
-      if (user.name) setName((prev) => prev || user.name);
-      if (user.email) setEmail((prev) => prev || user.email);
-      if (user.phone) setPhone((prev) => prev || user.phone || '');
-      if (user.address?.street) setStreet((prev) => prev || user.address?.street || '');
-      if (user.address?.city) setCity((prev) => prev || user.address?.city || '');
-      if (user.address?.state) setState((prev) => prev || user.address?.state || '');
-      if (user.address?.postalCode) setPincode((prev) => prev || user.address?.postalCode || '');
+    if (user && !initialDeliveryDetails) {
+      if (user.name) setName(user.name);
+      if (user.email) setEmail(user.email);
+      if (user.phone) setPhone(user.phone);
+      if (user.address?.street) setStreet(user.address.street);
+      if (user.address?.city) setCity(user.address.city);
+      if (user.address?.state) setState(user.address.state);
+      if (user.address?.postalCode) setPincode(user.address.postalCode);
     }
-  }, [user]);
+  }, [user, initialDeliveryDetails]);
 
   // Price calculations
   const itemsPrice = activeItems.reduce(
@@ -269,21 +240,34 @@ export function BookingCheckout({
     return () => window.removeEventListener('bamas_order_updated', handleOrderUpdated);
   }, [completedOrder]);
 
+  const redirectToAuth = (targetPath: '/login' | '/register') => {
+    if (typeof window === 'undefined') return;
+    sessionStorage.setItem(
+      'bamas_pending_booking',
+      JSON.stringify({
+        saree: primaryItem,
+        quantity: totalQty,
+        cartItems: cartItems && cartItems.length > 0 ? cartItems : undefined,
+        origin: window.location.pathname,
+        deliveryDetails: {
+          name,
+          email,
+          phone,
+          street,
+          city,
+          state,
+          pincode,
+        },
+      })
+    );
+    window.location.href = targetPath;
+  };
+
   // 1-Click Direct UPI Payment Confirmation Handler
   async function handleDirectPay() {
     const currentUser = user || (typeof window !== 'undefined' ? api.auth.getCurrentUser() : null);
     if (!currentUser) {
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem(
-          'bamas_pending_booking',
-          JSON.stringify({
-            saree: primaryItem,
-            quantity: totalQty,
-            origin: window.location.pathname,
-          })
-        );
-        window.location.href = '/login';
-      }
+      redirectToAuth('/login');
       return;
     }
 
@@ -505,8 +489,6 @@ export function BookingCheckout({
                 <img
                   src={typeof item.image === 'string' ? item.image : (item.image as any)?.src || ''}
                   alt={item.name}
-                  loading="lazy"
-                  decoding="async"
                   className="receipt-item-photo"
                 />
                 <div className="receipt-item-info">
@@ -615,32 +597,30 @@ export function BookingCheckout({
     );
   }
 
-  // 2. Simple & Professional Checkout Screen in 100% Screen (No scrolling, zero cut-off)
+  // 2. Simple & Professional Checkout Screen (Full content visible, zero cut-off)
   return (
     <main
       className="booking-checkout-container reveal"
       style={{
         minHeight: 'calc(100vh - 72px)',
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         justifyContent: 'center',
-        padding: '0.75rem 1rem',
+        padding: '1.5rem 1rem 2.5rem',
         background: '#f8fafc',
       }}
     >
       <div
         className="booking-checkout-panel"
         style={{
-          maxWidth: '450px',
+          maxWidth: '460px',
           width: '100%',
           background: '#ffffff',
           borderRadius: '16px',
           boxShadow: '0 20px 50px rgba(212, 175, 55, 0.14), 0 4px 18px rgba(9, 35, 48, 0.05)',
           border: '1.5px solid rgba(212, 175, 55, 0.35)',
-          overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          maxHeight: '94vh',
         }}
       >
         {/* Top Header - Light Colours */}
@@ -654,6 +634,8 @@ export function BookingCheckout({
             alignItems: 'center',
             justifyContent: 'space-between',
             borderBottom: '1.5px solid rgba(212, 175, 55, 0.3)',
+            borderTopLeftRadius: '14px',
+            borderTopRightRadius: '14px',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -740,8 +722,6 @@ export function BookingCheckout({
               <img
                 src={typeof primaryImage === 'string' ? primaryImage : (primaryImage as any)?.src || ''}
                 alt={primaryName}
-                loading="lazy"
-                decoding="async"
                 style={{
                   width: '38px',
                   height: '46px',
@@ -782,307 +762,6 @@ export function BookingCheckout({
           </div>
         </div>
 
-        {/* 2-Step Checkout Progress Bar */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            background: '#f8fafc',
-            borderBottom: '1px solid #e2edf0',
-            fontSize: '0.74rem',
-            fontWeight: 700,
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setCheckoutStep('details')}
-            style={{
-              padding: '0.55rem 0.75rem',
-              border: 'none',
-              borderBottom: checkoutStep === 'details' ? '2.5px solid #d4af37' : '2.5px solid transparent',
-              background: checkoutStep === 'details' ? '#ffffff' : 'transparent',
-              color: checkoutStep === 'details' ? '#092330' : '#64748b',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.35rem',
-            }}
-          >
-            <span style={{
-              width: 18, height: 18, borderRadius: '50%',
-              background: checkoutStep === 'details' ? '#092330' : '#10b981',
-              color: '#ffffff', fontSize: '0.65rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              {checkoutStep === 'payment' ? '✓' : '1'}
-            </span>
-            <span>Delivery Details</span>
-          </button>
-
-          <div
-            style={{
-              padding: '0.55rem 0.75rem',
-              borderBottom: checkoutStep === 'payment' ? '2.5px solid #d4af37' : '2.5px solid transparent',
-              background: checkoutStep === 'payment' ? '#ffffff' : 'transparent',
-              color: checkoutStep === 'payment' ? '#092330' : '#94a3b8',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.35rem',
-            }}
-          >
-            <span style={{
-              width: 18, height: 18, borderRadius: '50%',
-              background: checkoutStep === 'payment' ? '#092330' : '#cbd5e1',
-              color: '#ffffff', fontSize: '0.65rem', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            }}>
-              2
-            </span>
-            <span>Payment Options</span>
-          </div>
-        </div>
-
-        {checkoutStep === 'details' ? (
-          /* STEP 1: Delivery & Contact Details Form */
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!name.trim() || name.trim().length < 2) {
-                setDetailsError('Please enter your full name.');
-                return;
-              }
-              if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-                setDetailsError('Please enter a valid email address.');
-                return;
-              }
-              if (!/^\d{10}$/.test(phone.replace(/\D/g, ''))) {
-                setDetailsError('Please enter a valid 10-digit mobile number.');
-                return;
-              }
-              if (!street.trim() || street.trim().length < 4) {
-                setDetailsError('Please enter your complete street / flat address.');
-                return;
-              }
-              if (!city.trim() || city.trim().length < 2) {
-                setDetailsError('Please enter your city.');
-                return;
-              }
-              if (!state.trim() || state.trim().length < 2) {
-                setDetailsError('Please enter your state.');
-                return;
-              }
-              if (!/^\d{6}$/.test(pincode.trim())) {
-                setDetailsError('Please enter a valid 6-digit pincode.');
-                return;
-              }
-
-              setDetailsError('');
-              const currentUser = user || (typeof window !== 'undefined' ? api.auth.getCurrentUser() : null);
-
-              if (!currentUser) {
-                if (typeof window !== 'undefined') {
-                  sessionStorage.setItem(
-                    'bamas_checkout_draft',
-                    JSON.stringify({
-                      deliveryDetails: {
-                        name: name.trim(),
-                        email: email.trim(),
-                        phone: phone.trim(),
-                        street: street.trim(),
-                        city: city.trim(),
-                        state: state.trim(),
-                        pincode: pincode.trim(),
-                      },
-                      step: 'payment',
-                    })
-                  );
-                  sessionStorage.setItem(
-                    'bamas_pending_booking',
-                    JSON.stringify(
-                      cartItems && cartItems.length > 0
-                        ? { cartItems, origin: window.location.pathname }
-                        : { saree: primaryItem, quantity: totalQty, origin: window.location.pathname }
-                    )
-                  );
-                  window.location.href = '/login';
-                }
-                return;
-              }
-
-              setCheckoutStep('payment');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            style={{
-              padding: '0.95rem 1.15rem 1.15rem',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.75rem',
-            }}
-          >
-            <div>
-              <h4 style={{ margin: '0 0 0.15rem', fontSize: '0.92rem', fontWeight: 800, color: '#092330' }}>
-                Delivery & Contact Details
-              </h4>
-              <p style={{ margin: 0, fontSize: '0.74rem', color: '#64748b' }}>
-                Enter your shipping details to proceed to checkout.
-              </p>
-            </div>
-
-            {detailsError && (
-              <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '6px', padding: '0.5rem 0.75rem', color: '#dc2626', fontSize: '0.76rem', fontWeight: 600 }}>
-                {detailsError}
-              </div>
-            )}
-
-            <div
-              className="booking-address-grid"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: '0.6rem',
-                fontSize: '0.78rem',
-              }}
-            >
-              <div>
-                <label style={{ display: 'block', fontSize: '0.68rem', color: '#475569', fontWeight: 700, marginBottom: '3px' }}>
-                  Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Enter full name"
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.68rem', color: '#475569', fontWeight: 700, marginBottom: '3px' }}>
-                  Mobile Number *
-                </label>
-                <input
-                  type="tel"
-                  required
-                  maxLength={10}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                  placeholder="10-digit mobile"
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div style={{ gridColumn: 'span 2' }}>
-                <label style={{ display: 'block', fontSize: '0.68rem', color: '#475569', fontWeight: 700, marginBottom: '3px' }}>
-                  Email Address *
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div style={{ gridColumn: 'span 2' }}>
-                <label style={{ display: 'block', fontSize: '0.68rem', color: '#475569', fontWeight: 700, marginBottom: '3px' }}>
-                  Street / Flat Address *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={street}
-                  onChange={(e) => setStreet(e.target.value)}
-                  placeholder="House / Flat No., Building, Street"
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.68rem', color: '#475569', fontWeight: 700, marginBottom: '3px' }}>
-                  City *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  placeholder="City"
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.68rem', color: '#475569', fontWeight: 700, marginBottom: '3px' }}>
-                  State *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={state}
-                  onChange={(e) => setState(e.target.value)}
-                  placeholder="State"
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
-                />
-              </div>
-
-              <div style={{ gridColumn: 'span 2' }}>
-                <label style={{ display: 'block', fontSize: '0.68rem', color: '#475569', fontWeight: 700, marginBottom: '3px' }}>
-                  Pincode (6 digits) *
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={6}
-                  value={pincode}
-                  onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="6-digit pincode"
-                  style={{ width: '100%', padding: '0.5rem 0.65rem', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '0.8rem', boxSizing: 'border-box' }}
-                />
-              </div>
-            </div>
-
-            {!user && (typeof window === 'undefined' || !api.auth.getCurrentUser()) && (
-              <div
-                style={{
-                  background: 'rgba(212, 175, 55, 0.1)',
-                  border: '1px solid rgba(212, 175, 55, 0.35)',
-                  borderRadius: '7px',
-                  padding: '0.5rem 0.75rem',
-                  fontSize: '0.72rem',
-                  color: '#715100',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                }}
-              >
-                <Lock size={13} color="#b89320" style={{ flexShrink: 0 }} />
-                <span>Next step: Sign in or create an account to continue to payment options.</span>
-              </div>
-            )}
-
-            <Button
-              type="submit"
-              disabled={hasOutOfStockItems || totalPrice <= 0}
-              style={{
-                background: hasOutOfStockItems || totalPrice <= 0 ? '#e2e8f0' : 'linear-gradient(135deg, #092330 0%, #0d3245 100%)',
-                color: hasOutOfStockItems || totalPrice <= 0 ? '#94a3b8' : '#ffffff',
-                fontWeight: 700,
-                fontSize: '0.88rem',
-                height: '44px',
-                borderRadius: '8px',
-                border: '1.5px solid #d4af37',
-                width: '100%',
-                cursor: hasOutOfStockItems || totalPrice <= 0 ? 'not-allowed' : 'pointer',
-              }}
-            >
-              Checkout · Proceed to Payment (₹{totalPrice.toLocaleString('en-IN')})
-            </Button>
-          </form>
-        ) : (
-          <>
         {/* Delivery Address Summary Bar */}
         <div
           className="booking-address-summary-bar"
@@ -1105,7 +784,7 @@ export function BookingCheckout({
           </div>
           <button
             type="button"
-            onClick={() => setCheckoutStep('details')}
+            onClick={() => setEditingAddress(!editingAddress)}
             style={{
               background: 'none',
               border: 'none',
@@ -1117,9 +796,78 @@ export function BookingCheckout({
               flexShrink: 0,
             }}
           >
-            Change
+            {editingAddress ? 'Done' : 'Change'}
           </button>
         </div>
+
+        {/* Collapsible Address Form if expanded */}
+        {editingAddress && (
+          <div
+            className="booking-address-grid"
+            style={{
+              padding: '0.65rem 1.15rem',
+              background: '#f8fafc',
+              borderBottom: '1px solid #e2edf0',
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '0.4rem',
+              fontSize: '0.75rem',
+            }}
+          >
+            <div>
+              <label style={{ display: 'block', fontSize: '0.65rem', color: '#64748b', fontWeight: 600 }}>Full Name</label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Full Name"
+                style={{ width: '100%', padding: '4px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.75rem' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.65rem', color: '#64748b', fontWeight: 600 }}>Mobile Number</label>
+              <input
+                type="tel"
+                maxLength={10}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                placeholder="Mobile (10 digits)"
+                style={{ width: '100%', padding: '4px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.75rem' }}
+              />
+            </div>
+            <div style={{ gridColumn: 'span 2' }}>
+              <label style={{ display: 'block', fontSize: '0.65rem', color: '#64748b', fontWeight: 600 }}>Street Address</label>
+              <input
+                type="text"
+                value={street}
+                onChange={(e) => setStreet(e.target.value)}
+                placeholder="House / Flat / Street address"
+                style={{ width: '100%', padding: '4px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.75rem' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.65rem', color: '#64748b', fontWeight: 600 }}>City</label>
+              <input
+                type="text"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="City"
+                style={{ width: '100%', padding: '4px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.75rem' }}
+              />
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: '0.65rem', color: '#64748b', fontWeight: 600 }}>Pincode (6 digits)</label>
+              <input
+                type="text"
+                maxLength={6}
+                value={pincode}
+                onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                placeholder="500033"
+                style={{ width: '100%', padding: '4px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '0.75rem' }}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Payment Methods Section: UPI & QR Code Only */}
         <div
@@ -1240,8 +988,6 @@ export function BookingCheckout({
                   <img
                     src={liveQrCodeUrl}
                     alt="UPI QR Code"
-                    loading="lazy"
-                    decoding="async"
                     style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '4px' }}
                   />
                   <div
@@ -1427,7 +1173,7 @@ export function BookingCheckout({
 
           {/* Action Button & In-Place Animated State */}
           {!user && (typeof window === 'undefined' || !api.auth.getCurrentUser()) ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', width: '100%', marginTop: '0.2rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%', marginTop: '0.2rem' }}>
               <div
                 style={{
                   background: 'rgba(212, 175, 55, 0.12)',
@@ -1435,32 +1181,22 @@ export function BookingCheckout({
                   borderRadius: '7px',
                   padding: '0.55rem 0.75rem',
                   fontSize: '0.74rem',
-                  color: '#d4af37',
+                  color: '#715100',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.45rem',
                 }}
               >
-                <Lock size={14} color="#d4af37" style={{ flexShrink: 0 }} />
-                <span>Sign in required: You must be logged in to confirm and book this saree.</span>
+                <Lock size={14} color="#b89320" style={{ flexShrink: 0 }} />
+                <span>
+                  Account required to complete payment: Sign in to your account or register as a new customer to continue.
+                </span>
               </div>
 
               <Button
                 type="button"
                 className="booking-pay-btn"
-                onClick={() => {
-                  if (typeof window !== 'undefined') {
-                    sessionStorage.setItem(
-                      'bamas_pending_booking',
-                      JSON.stringify({
-                        saree: primaryItem,
-                        quantity: totalQty,
-                        origin: window.location.pathname,
-                      })
-                    );
-                    window.location.href = '/login';
-                  }
-                }}
+                onClick={() => redirectToAuth('/login')}
                 style={{
                   background: 'linear-gradient(135deg, #d4af37 0%, #b89320 100%)',
                   color: '#092330',
@@ -1479,7 +1215,30 @@ export function BookingCheckout({
                 }}
               >
                 <Lock size={15} color="#092330" />
-                <span>Sign In to Book Saree (₹{totalPrice.toLocaleString('en-IN')})</span>
+                <span>Sign In to Account · Pay ₹{totalPrice.toLocaleString('en-IN')}</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => redirectToAuth('/register')}
+                style={{
+                  background: '#ffffff',
+                  color: '#092330',
+                  fontWeight: 700,
+                  fontSize: '0.82rem',
+                  height: '40px',
+                  borderRadius: '8px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.4rem',
+                  border: '1.5px solid rgba(212, 175, 55, 0.55)',
+                  width: '100%',
+                  cursor: 'pointer',
+                }}
+              >
+                <span>New User? Register &amp; Return to Payment</span>
               </Button>
             </div>
           ) : paymentState === 'processing' ? (
@@ -1489,7 +1248,7 @@ export function BookingCheckout({
                 Confirming UPI Payment Authorization...
               </span>
               <span style={{ fontSize: '0.68rem', color: '#64748b' }}>
-                Registering booking in MongoDB Atlas & notifying master weavers
+                Confirming your order...
               </span>
             </div>
           ) : paymentState === 'success' ? (
@@ -1510,17 +1269,7 @@ export function BookingCheckout({
               onClick={() => {
                 const currentUser = user || (typeof window !== 'undefined' ? api.auth.getCurrentUser() : null);
                 if (!currentUser) {
-                  if (typeof window !== 'undefined') {
-                    sessionStorage.setItem(
-                      'bamas_pending_booking',
-                      JSON.stringify({
-                        saree: primaryItem,
-                        quantity: totalQty,
-                        origin: window.location.pathname,
-                      })
-                    );
-                    window.location.href = '/login';
-                  }
+                  redirectToAuth('/login');
                   return;
                 }
                 setConfirmModalError('');
@@ -1562,8 +1311,6 @@ export function BookingCheckout({
             <span>Silk Mark Certified 100% Pure Handloom · Insured Transit</span>
           </div>
         </div>
-          </>
-        )}
       </div>
 
       {/* Realtime Scan & Pay Full Screen QR Modal */}
@@ -1583,17 +1330,19 @@ export function BookingCheckout({
             alignItems: 'center',
             justifyContent: 'center',
             zIndex: 999999,
-            padding: '1rem',
+            padding: '0.75rem',
           }}
           onClick={() => setQrModalOpen(false)}
         >
           <div
             style={{
               background: '#ffffff',
-              borderRadius: '20px',
-              maxWidth: '390px',
+              borderRadius: '18px',
+              maxWidth: '420px',
               width: '100%',
-              padding: '1.75rem 1.5rem',
+              maxHeight: '92vh',
+              overflowY: 'auto',
+              padding: '1.1rem 1.25rem',
               boxShadow: '0 24px 60px rgba(9, 35, 48, 0.35)',
               border: '2px solid rgba(212, 175, 55, 0.55)',
               position: 'relative',
@@ -1608,13 +1357,13 @@ export function BookingCheckout({
               aria-label="Close QR Modal"
               style={{
                 position: 'absolute',
-                top: '14px',
-                right: '14px',
+                top: '10px',
+                right: '10px',
                 background: 'rgba(0, 0, 0, 0.05)',
                 border: 'none',
                 borderRadius: '50%',
-                width: '32px',
-                height: '32px',
+                width: '30px',
+                height: '30px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1623,19 +1372,19 @@ export function BookingCheckout({
                 transition: 'background 0.2s',
               }}
             >
-              <X size={18} />
+              <X size={16} />
             </button>
 
             {/* Header */}
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem', marginBottom: '0.25rem' }}>
-              <Sparkles size={17} color="#d4af37" />
-              <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#092330', fontFamily: 'Cormorant Garamond, serif' }}>
-                Scan & Pay with UPI
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', marginBottom: '0.15rem' }}>
+              <Sparkles size={15} color="#d4af37" />
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#092330', fontFamily: 'Cormorant Garamond, serif' }}>
+                Scan &amp; Pay with UPI
               </h3>
             </div>
 
-            <p style={{ margin: '0 0 0.85rem', fontSize: '0.78rem', color: '#64748b', lineHeight: 1.4 }}>
-              Scan using any UPI App (Google Pay, PhonePe, Paytm, BHIM, or Banking App)
+            <p style={{ margin: '0 0 0.5rem', fontSize: '0.72rem', color: '#64748b', lineHeight: 1.35 }}>
+              Scan using Google Pay, PhonePe, Paytm, BHIM, or any Banking App
             </p>
 
             {/* Realtime Synced Badge */}
@@ -1646,15 +1395,15 @@ export function BookingCheckout({
                 gap: '5px',
                 background: '#dcfce7',
                 color: '#166534',
-                fontSize: '0.68rem',
+                fontSize: '0.64rem',
                 fontWeight: 700,
-                padding: '3px 10px',
+                padding: '2px 9px',
                 borderRadius: '9999px',
-                marginBottom: '1rem',
+                marginBottom: '0.65rem',
                 border: '1px solid #bbf7d0',
               }}
             >
-              <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
+              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#16a34a', display: 'inline-block' }} />
               <span>Realtime Admin Gateway Synced</span>
             </div>
 
@@ -1663,97 +1412,120 @@ export function BookingCheckout({
               style={{
                 background: '#ffffff',
                 border: '2px solid rgba(212, 175, 55, 0.7)',
-                borderRadius: '16px',
-                padding: '14px',
+                borderRadius: '14px',
+                padding: '10px',
                 display: 'inline-block',
-                boxShadow: '0 8px 24px rgba(212, 175, 55, 0.22)',
-                marginBottom: '1rem',
+                boxShadow: '0 6px 18px rgba(212, 175, 55, 0.2)',
+                marginBottom: '0.65rem',
               }}
             >
               <img
                 src={liveQrCodeUrl}
                 alt="Active UPI QR Code"
-                loading="lazy"
-                decoding="async"
                 style={{
-                  width: '210px',
-                  height: '210px',
+                  width: '165px',
+                  height: '165px',
                   objectFit: 'contain',
                   display: 'block',
                   margin: '0 auto',
-                  borderRadius: '8px',
+                  borderRadius: '6px',
                 }}
               />
             </div>
 
-            {/* Total Payable Amount */}
+            {/* Compact Amount + Merchant VPA Row */}
             <div
               style={{
-                background: '#f8fafc',
-                border: '1.5px solid #e2edf0',
-                borderRadius: '10px',
-                padding: '0.65rem',
-                marginBottom: '0.9rem',
+                display: 'grid',
+                gridTemplateColumns: 'auto 1fr',
+                gap: '0.6rem',
+                alignItems: 'stretch',
+                marginBottom: '0.7rem',
               }}
             >
-              <span style={{ fontSize: '0.7rem', color: '#64748b', display: 'block', textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 600 }}>
-                Total Payable Amount
-              </span>
-              <strong style={{ fontSize: '1.45rem', fontWeight: 800, color: '#092330' }}>
-                ₹{totalPrice.toLocaleString('en-IN')}
-              </strong>
-            </div>
-
-            {/* Payee Info & VPA */}
-            <div
-              style={{
-                textAlign: 'left',
-                background: 'rgba(9, 35, 48, 0.03)',
-                border: '1px solid #e2e8f0',
-                borderRadius: '10px',
-                padding: '0.75rem',
-                marginBottom: '1rem',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                <span style={{ fontSize: '0.68rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>
-                  Merchant UPI ID
+              {/* Total Payable Amount */}
+              <div
+                style={{
+                  background: '#f8fafc',
+                  border: '1.5px solid #e2edf0',
+                  borderRadius: '10px',
+                  padding: '0.5rem 0.75rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'center',
+                  textAlign: 'left',
+                }}
+              >
+                <span style={{ fontSize: '0.6rem', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.4px', fontWeight: 600 }}>
+                  Payable
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (activeGateway?.upiId) {
-                      navigator.clipboard.writeText(activeGateway.upiId);
-                      setCopiedUpi(true);
-                      setTimeout(() => setCopiedUpi(false), 2000);
-                    }
-                  }}
-                  style={{
-                    background: copiedUpi ? '#d1fae5' : '#ffffff',
-                    border: '1px solid #cbd5e1',
-                    borderRadius: '4px',
-                    padding: '2px 8px',
-                    fontSize: '0.68rem',
-                    fontWeight: 600,
-                    color: copiedUpi ? '#065f46' : '#092330',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                  }}
-                >
-                  {copiedUpi ? <Check size={11} /> : <Copy size={11} />}
-                  {copiedUpi ? 'Copied!' : 'Copy UPI'}
-                </button>
+                <strong style={{ fontSize: '1.15rem', fontWeight: 800, color: '#092330', whiteSpace: 'nowrap' }}>
+                  ₹{totalPrice.toLocaleString('en-IN')}
+                </strong>
               </div>
 
-              <strong style={{ fontSize: '0.9rem', color: '#092330', fontFamily: 'monospace', display: 'block' }}>
-                {activeGateway?.upiId || 'bamas@okhdfcbank'}
-              </strong>
+              {/* Payee Info & VPA */}
+              <div
+                style={{
+                  textAlign: 'left',
+                  background: 'rgba(9, 35, 48, 0.03)',
+                  border: '1px solid #e2e8f0',
+                  borderRadius: '10px',
+                  padding: '0.5rem 0.7rem',
+                  minWidth: 0,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', marginBottom: '2px' }}>
+                  <span style={{ fontSize: '0.6rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>
+                    Merchant UPI ID
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activeGateway?.upiId) {
+                        navigator.clipboard.writeText(activeGateway.upiId);
+                        setCopiedUpi(true);
+                        setTimeout(() => setCopiedUpi(false), 2000);
+                      }
+                    }}
+                    style={{
+                      background: copiedUpi ? '#d1fae5' : '#ffffff',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '4px',
+                      padding: '1px 6px',
+                      fontSize: '0.62rem',
+                      fontWeight: 600,
+                      color: copiedUpi ? '#065f46' : '#092330',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {copiedUpi ? <Check size={10} /> : <Copy size={10} />}
+                    {copiedUpi ? 'Copied!' : 'Copy'}
+                  </button>
+                </div>
 
-              <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '3px' }}>
-                <strong>{activeGateway?.payeeName || 'Bamas Collections Atelier'}</strong>
-                {activeGateway?.bankName && <span> · {activeGateway.bankName}</span>}
+                <strong
+                  style={{
+                    fontSize: '0.78rem',
+                    color: '#092330',
+                    fontFamily: 'monospace',
+                    display: 'block',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {activeGateway?.upiId || 'bamas@okhdfcbank'}
+                </strong>
+
+                <div style={{ fontSize: '0.66rem', color: '#475569', marginTop: '1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <strong>{activeGateway?.payeeName || 'Bamas Collections Atelier'}</strong>
+                  {activeGateway?.bankName && <span> · {activeGateway.bankName}</span>}
+                </div>
               </div>
             </div>
 
@@ -1764,20 +1536,20 @@ export function BookingCheckout({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '0.5rem',
+                gap: '0.45rem',
                 background: 'linear-gradient(135deg, #d4af37 0%, #b89320 100%)',
                 color: '#092330',
-                padding: '0.65rem',
+                padding: '0.55rem 0.75rem',
                 borderRadius: '8px',
                 fontWeight: 800,
-                fontSize: '0.84rem',
+                fontSize: '0.82rem',
                 textDecoration: 'none',
                 border: '1.5px solid #c99f24',
-                marginBottom: '0.65rem',
+                marginBottom: '0.45rem',
                 boxShadow: '0 4px 14px rgba(212, 175, 55, 0.3)',
               }}
             >
-              <Smartphone size={16} color="#092330" />
+              <Smartphone size={15} color="#092330" />
               <span>Pay via Installed UPI App</span>
             </a>
 
@@ -1788,9 +1560,9 @@ export function BookingCheckout({
                 background: 'transparent',
                 border: 'none',
                 color: '#64748b',
-                fontSize: '0.76rem',
+                fontSize: '0.72rem',
                 cursor: 'pointer',
-                padding: '0.25rem',
+                padding: '0.2rem',
                 textDecoration: 'underline',
               }}
             >
@@ -2008,8 +1780,6 @@ export function BookingCheckout({
                     <img
                       src={screenshotPreview}
                       alt="Payment Screenshot Preview"
-                      loading="lazy"
-                      decoding="async"
                       style={{
                         width: '56px',
                         height: '56px',

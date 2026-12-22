@@ -183,7 +183,7 @@ export default function NotificationsPage() {
   const quickTopics = isAdmin
     ? [
         '✨ Festive Silk Edit Now Live',
-        'Special Handloom Artisan Showcase',
+        '📢 Special Handloom Artisan Showcase',
         '⚡ Express Delivery Available Across India',
       ]
     : [

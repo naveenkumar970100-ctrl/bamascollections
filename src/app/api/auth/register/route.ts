@@ -3,9 +3,16 @@ import connectDB from '@/lib/mongodb';
 import User from '@/models/User';
 import Notification from '@/models/Notification';
 import { generateToken, jsonResponse, errorResponse } from '@/lib/auth';
+import { checkRateLimit, getClientIp } from '@/lib/security';
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const rate = checkRateLimit(`register:${ip}`, 10, 15 * 60 * 1000);
+    if (!rate.allowed) {
+      return errorResponse(`Too many registration attempts. Please try again in ${rate.retryAfterSeconds}s.`, 429);
+    }
+
     await connectDB();
     const body = await req.json();
     const { name, email, password, confirmPassword, phone } = body;

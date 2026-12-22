@@ -10,23 +10,25 @@ export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 5 * 60 * 1000,
-        gcTime: 15 * 60 * 1000,
+        staleTime: 60 * 1000,
         refetchOnWindowFocus: false,
-        retry: 1,
       },
     },
   }));
 
   const [user, setUser] = useState<CustomerUser | null>(() => {
     if (typeof window !== 'undefined') {
+      const token = localStorage.getItem('bamas_token');
       const stored = localStorage.getItem('bamas_user');
-      if (stored) {
+      if (token && stored) {
         try {
           return JSON.parse(stored);
         } catch {
           return null;
         }
+      }
+      if (stored && !token) {
+        localStorage.removeItem('bamas_user');
       }
     }
     return null;
@@ -37,19 +39,9 @@ export function Providers({ children }: { children: ReactNode }) {
   const refreshUser = async () => {
     if (typeof window === 'undefined') return;
     const token = localStorage.getItem('bamas_token');
-    const stored = localStorage.getItem('bamas_user');
-
-    if (stored) {
-      try {
-        const parsed = JSON.parse(stored);
-        if (parsed) setUser((prev) => prev || parsed);
-      } catch {}
-    }
-
     if (!token) {
-      if (!stored) {
-        setUser(null);
-      }
+      localStorage.removeItem('bamas_user');
+      setUser(null);
       setReady(true);
       return;
     }
@@ -58,13 +50,17 @@ export function Providers({ children }: { children: ReactNode }) {
       if (res && res.data) {
         setUser(res.data);
         localStorage.setItem('bamas_user', JSON.stringify(res.data));
+      } else {
+        localStorage.removeItem('bamas_token');
+        localStorage.removeItem('bamas_user');
+        setUser(null);
       }
-    } catch {
-      // Keep cached user if network fails or mock backend
-      if (stored) {
-        try {
-          setUser(JSON.parse(stored));
-        } catch {}
+    } catch (err: any) {
+      const status = err?.status;
+      if (status === 401 || status === 403 || status === 404) {
+        localStorage.removeItem('bamas_token');
+        localStorage.removeItem('bamas_user');
+        setUser(null);
       }
     } finally {
       setReady(true);
@@ -104,34 +100,28 @@ export function Providers({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    // 1. Synchronously hydrate user from localStorage on mount
-    try {
-      const stored = localStorage.getItem('bamas_user');
-      if (stored) {
-        setUser(JSON.parse(stored));
-      }
-    } catch {}
-
     refreshUser();
 
-    const handleAuthChange = () => {
+    const handleAuthChanged = () => {
+      if (typeof window === 'undefined') return;
+      const token = localStorage.getItem('bamas_token');
       const stored = localStorage.getItem('bamas_user');
-      if (stored) {
-        try {
-          setUser(JSON.parse(stored));
-        } catch {}
-      } else {
+      if (!token || !stored) {
         setUser(null);
+        setReady(true);
+        return;
       }
+      try {
+        setUser(JSON.parse(stored));
+      } catch {}
       refreshUser();
     };
 
-    window.addEventListener('bamas_auth_changed', handleAuthChange);
-    window.addEventListener('storage', handleAuthChange);
-
+    window.addEventListener('bamas_auth_changed', handleAuthChanged);
+    window.addEventListener('storage', handleAuthChanged);
     return () => {
-      window.removeEventListener('bamas_auth_changed', handleAuthChange);
-      window.removeEventListener('storage', handleAuthChange);
+      window.removeEventListener('bamas_auth_changed', handleAuthChanged);
+      window.removeEventListener('storage', handleAuthChanged);
     };
   }, []);
 

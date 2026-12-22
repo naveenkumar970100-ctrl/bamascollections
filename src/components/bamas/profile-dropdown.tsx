@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate, useRouterState } from '@/lib/router-shim';
+import { Link, useNavigate } from '@/lib/router-shim';
 import {
   User,
   Package,
@@ -24,39 +24,15 @@ import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
 
 export function ProfileDropdown() {
-  const { user: contextUser } = useCustomer();
-  const [localUser, setLocalUser] = useState<any>(null);
-
-  useEffect(() => {
-    const syncUser = () => {
-      try {
-        const stored = localStorage.getItem('bamas_user');
-        setLocalUser(stored ? JSON.parse(stored) : null);
-      } catch {
-        setLocalUser(null);
-      }
-    };
-    syncUser();
-    window.addEventListener('bamas_auth_changed', syncUser);
-    window.addEventListener('storage', syncUser);
-    return () => {
-      window.removeEventListener('bamas_auth_changed', syncUser);
-      window.removeEventListener('storage', syncUser);
-    };
-  }, []);
-
-  const user = contextUser || localUser;
+  const { user, ready } = useCustomer();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const routerState = useRouterState();
-  const currentPath = routerState?.location?.pathname?.replace(/\/+$/, '') || '';
-  const isProfilePage = currentPath === '/profile';
 
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [orders, setOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
-  const [cartCount, setCartCount] = useState(() => cart.getItems().reduce((acc, it) => acc + (it.quantity || 1), 0));
+  const [cartCount, setCartCount] = useState(0);
   const [copiedCoupon, setCopiedCoupon] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -64,11 +40,6 @@ export function ProfileDropdown() {
   useEffect(() => {
     setMounted(true);
   }, []);
-
-  // Close dropdown whenever route/path changes
-  useEffect(() => {
-    setOpen(false);
-  }, [currentPath]);
 
   // Fetch orders when dropdown opens or user changes
   const fetchOrders = async () => {
@@ -98,6 +69,7 @@ export function ProfileDropdown() {
     const handleCartUpdate = () => {
       setCartCount(cart.getItems().reduce((acc, it) => acc + (it.quantity || 1), 0));
     };
+    handleCartUpdate();
     const handleOrderSync = () => fetchOrders();
 
     window.addEventListener('bamas_cart_updated', handleCartUpdate);
@@ -125,7 +97,7 @@ export function ProfileDropdown() {
   // Navigate to full account page
   const goToFullPage = () => {
     setOpen(false);
-    navigate({ to: user ? '/profile' : '/login' });
+    navigate({ to: user ? (user.role === 'admin' ? '/admin' : '/profile') : '/login' });
   };
 
   // Sign out
@@ -149,7 +121,7 @@ export function ProfileDropdown() {
     setTimeout(() => setCopiedCoupon(false), 2000);
   };
 
-  const activeUser = mounted ? user : null;
+  const activeUser = mounted && ready ? user : null;
   const initial = ((activeUser?.name || activeUser?.email || 'U').charAt(0) || 'U').toUpperCase();
   const isAdmin = activeUser?.role === 'admin';
 
@@ -158,13 +130,7 @@ export function ProfileDropdown() {
       {/* Profile Trigger Button */}
       <button
         type="button"
-        onClick={() => {
-          if (isProfilePage) {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            return;
-          }
-          setOpen(!open);
-        }}
+        onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-label={activeUser ? `Profile for ${activeUser.name || activeUser.email}` : 'Log in to account'}
         title={activeUser ? `${activeUser.name || 'Patron'} • View Bookings & Profile` : 'Sign In'}
@@ -383,8 +349,6 @@ export function ProfileDropdown() {
                               <img
                                 src={typeof firstItem.image === 'string' ? firstItem.image : (firstItem.image as any)?.src || ''}
                                 alt={firstItem.name}
-                                loading="lazy"
-                                decoding="async"
                                 style={{ width: '32px', height: '40px', objectFit: 'cover', borderRadius: '4px', flexShrink: 0 }}
                               />
                             )}
