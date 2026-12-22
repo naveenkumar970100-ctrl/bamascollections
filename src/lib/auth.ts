@@ -31,7 +31,7 @@ export async function getAuthUser(req: NextRequest) {
     return null;
   }
   try {
-    const user = await User.findById(decoded.id).select('-password');
+    const user = await User.findById(decoded.id).select('-password').lean<any>();
     return user;
   } catch {
     return null;

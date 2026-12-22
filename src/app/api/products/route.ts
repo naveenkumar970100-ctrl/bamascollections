@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Product from '@/models/Product';
 import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
+import { escapeRegex } from '@/lib/security';
+import { emitRealtime } from '@/lib/realtime-bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,10 +23,11 @@ export async function GET(req: NextRequest) {
     }
 
     if (keyword) {
+      const safeKeyword = escapeRegex(keyword);
       query.$or = [
-        { name: { $regex: keyword, $options: 'i' } },
-        { detail: { $regex: keyword, $options: 'i' } },
-        { fabric: { $regex: keyword, $options: 'i' } },
+        { name: { $regex: safeKeyword, $options: 'i' } },
+        { detail: { $regex: safeKeyword, $options: 'i' } },
+        { fabric: { $regex: safeKeyword, $options: 'i' } },
       ];
     }
 
@@ -64,6 +67,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const product = await Product.create(body);
+    emitRealtime('product:updated', product);
 
     return jsonResponse({
       data: product,

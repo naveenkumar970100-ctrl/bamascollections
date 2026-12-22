@@ -405,7 +405,7 @@ export function Pieces({
                           gap: '0.25rem',
                         }}
                       >
-                        <CheckCircle2 size={16} /> Inquiry recorded in database!
+                        <CheckCircle2 size={16} /> Inquiry sent!
                       </p>
                     )}
                     <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.25rem' }}>

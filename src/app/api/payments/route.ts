@@ -2,6 +2,8 @@ import { NextRequest } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Payment from '@/models/Payment';
 import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
+import { escapeRegex } from '@/lib/security';
+import { emitRealtime } from '@/lib/realtime-bus';
 
 export async function GET(req: NextRequest) {
   try {
@@ -20,11 +22,12 @@ export async function GET(req: NextRequest) {
       filter.status = status;
     }
     if (keyword) {
+      const safeKeyword = escapeRegex(keyword);
       filter.$or = [
-        { transactionId: { $regex: keyword, $options: 'i' } },
-        { customerName: { $regex: keyword, $options: 'i' } },
-        { customerEmail: { $regex: keyword, $options: 'i' } },
-        { upiId: { $regex: keyword, $options: 'i' } },
+        { transactionId: { $regex: safeKeyword, $options: 'i' } },
+        { customerName: { $regex: safeKeyword, $options: 'i' } },
+        { customerEmail: { $regex: safeKeyword, $options: 'i' } },
+        { upiId: { $regex: safeKeyword, $options: 'i' } },
       ];
     }
 
@@ -63,8 +66,13 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     await connectDB();
+    const user = await getAuthUser(req);
+    if (!user || user.role !== 'admin') {
+      return errorResponse('Not authorized as admin', 403);
+    }
     const body = await req.json();
     const payment = await Payment.create(body);
+    emitRealtime('payment:updated', payment);
     return jsonResponse({ data: payment, message: 'Payment recorded' }, 201);
   } catch (error: any) {
     return errorResponse(error.message, 500);

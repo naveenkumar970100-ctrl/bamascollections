@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   Truck,
   Check,
+  CheckCircle2,
   Sparkles,
   Eye,
   Maximize2,
@@ -310,21 +311,16 @@ export function SareeDetailFullPage({ saree, onBack }: SareeDetailFullPageProps)
             >
               <Maximize2 size={16} />
             </button>
-            <div className="pdp-certified-badge">
-              <ShieldCheck size={16} className="text-gold" />
-              <span>{saree.certificationNotice || 'Silk Mark Certified · 100% Pure Silk'}</span>
-            </div>
           </div>
 
           {/* RELATED IMAGES GALLERY DIRECTLY BELOW THE MAIN BANNER IMAGE */}
           {galleryImages && galleryImages.length > 0 && (
             <div className="pdp-gallery-strip">
               <div className="pdp-gallery-header">
-                <div className="pdp-gallery-title-group">
-                  <Sparkles size={14} className="text-gold" />
-                  <span className="pdp-gallery-title">Related Views & Angles</span>
-                </div>
-                <span className="pdp-gallery-count">{galleryImages.length} {galleryImages.length === 1 ? 'View' : 'Views'}</span>
+                <span className="pdp-gallery-title" style={{ fontWeight: 600, color: '#092330' }}>
+                  Gallery
+                </span>
+                <span className="pdp-gallery-count">{galleryImages.length} {galleryImages.length === 1 ? 'Photo' : 'Photos'}</span>
               </div>
 
               <div className="pdp-gallery-thumbnails">
@@ -332,29 +328,24 @@ export function SareeDetailFullPage({ saree, onBack }: SareeDetailFullPageProps)
                   const isSelected = (selectedImage || saree.image) === imgUrl;
                   const label =
                     idx === 0
-                      ? 'Main Drape'
-                      : viewLabels[idx] || `Angle ${idx + 1}`;
+                      ? 'Main'
+                      : viewLabels[idx] || `View ${idx + 1}`;
                   return (
                     <button
                       key={idx}
                       type="button"
                       className={`pdp-gallery-thumb ${isSelected ? 'active' : ''}`}
                       onClick={() => setSelectedImage(imgUrl)}
-                      title={`Click to view ${label}`}
+                      title={`View ${label}`}
                     >
                       <div className="pdp-gallery-thumb-img-wrap">
                         <img src={imgUrl} alt={`${saree.name} - ${label}`} loading="lazy" decoding="async" />
-                        {isSelected && <span className="pdp-thumb-active-dot" />}
                       </div>
                       <span className="pdp-gallery-thumb-label">{label}</span>
                     </button>
                   );
                 })}
               </div>
-              <p className="pdp-gallery-tip">
-                <Eye size={12} />
-                <span>Select any photo above to inspect in high resolution</span>
-              </p>
             </div>
           )}
         </div>
@@ -370,32 +361,17 @@ export function SareeDetailFullPage({ saree, onBack }: SareeDetailFullPageProps)
                 justifyContent: 'space-between',
                 flexWrap: 'wrap',
                 gap: '0.65rem',
-                background: 'linear-gradient(135deg, #061821 0%, #0a2432 100%)',
-                color: '#ffffff',
-                padding: '0.75rem 1rem',
+                background: '#f8fafc',
+                color: '#092330',
+                padding: '0.65rem 0.9rem',
                 borderRadius: '10px',
-                border: '1px solid #d4af37',
-                marginBottom: '1rem',
-                boxShadow: '0 4px 12px rgba(6, 24, 33, 0.15)',
+                border: '1px solid #e2e8f0',
+                marginBottom: '0.75rem',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span
-                  style={{
-                    fontSize: '0.74rem',
-                    background: '#d4af37',
-                    color: '#061821',
-                    padding: '0.15rem 0.5rem',
-                    borderRadius: '4px',
-                    fontWeight: 800,
-                  }}
-                >
-                  👑 ADMIN
-                </span>
-                <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#f1f5f9' }}>
-                  Live Product Management
-                </span>
-              </div>
+              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#092330' }}>
+                Admin Controls
+              </span>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <button
@@ -407,27 +383,27 @@ export function SareeDetailFullPage({ saree, onBack }: SareeDetailFullPageProps)
                     } as any)
                   }
                   style={{
-                    background: '#d4af37',
-                    color: '#061821',
+                    background: '#092330',
+                    color: '#ffffff',
                     border: 'none',
-                    padding: '0.4rem 0.85rem',
+                    padding: '0.38rem 0.75rem',
                     borderRadius: '6px',
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
+                    fontSize: '0.76rem',
+                    fontWeight: 600,
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.35rem',
                   }}
                 >
-                  <Edit size={13} /> Edit Saree Details
+                  <Edit size={13} /> Edit
                 </button>
                 <button
                   type="button"
                   onClick={async () => {
                     if (
                       !window.confirm(
-                        `Are you sure you want to permanently delete "${saree.name}" from MongoDB Atlas?`
+                        `Are you sure you want to permanently delete "${saree.name}"?`
                       )
                     ) {
                       return;
@@ -435,7 +411,6 @@ export function SareeDetailFullPage({ saree, onBack }: SareeDetailFullPageProps)
                     try {
                       setDeletingProduct(true);
                       await api.admin.deleteProduct(saree.id || saree._id);
-                      alert(`✓ "${saree.name}" removed from database.`);
                       window.dispatchEvent(new Event('bamas_product_deleted'));
                       onBack();
                     } catch (err: any) {
@@ -446,12 +421,12 @@ export function SareeDetailFullPage({ saree, onBack }: SareeDetailFullPageProps)
                   }}
                   disabled={deletingProduct}
                   style={{
-                    background: 'rgba(239, 68, 68, 0.2)',
-                    color: '#f87171',
-                    border: '1px solid rgba(239, 68, 68, 0.5)',
-                    padding: '0.4rem 0.85rem',
+                    background: '#fef2f2',
+                    color: '#b91c1c',
+                    border: '1px solid #fecaca',
+                    padding: '0.38rem 0.75rem',
                     borderRadius: '6px',
-                    fontSize: '0.78rem',
+                    fontSize: '0.76rem',
                     fontWeight: 600,
                     cursor: 'pointer',
                     display: 'flex',
@@ -459,7 +434,7 @@ export function SareeDetailFullPage({ saree, onBack }: SareeDetailFullPageProps)
                     gap: '0.35rem',
                   }}
                 >
-                  <Trash2 size={13} /> {deletingProduct ? 'Deleting...' : 'Delete Saree'}
+                  <Trash2 size={13} /> {deletingProduct ? 'Deleting...' : 'Delete'}
                 </button>
               </div>
             </div>
@@ -478,18 +453,18 @@ export function SareeDetailFullPage({ saree, onBack }: SareeDetailFullPageProps)
             >
               <span className="pdp-category-tag">{currentSaree.category} Edit</span>
 
-              {/* Real-Time Inventory Stock Counter Badge */}
+              {/* Inventory Stock Badge */}
               {isOutOfStock ? (
                 <span className="pdp-stock-badge pdp-stock-badge-out">
-                  <span className="pdp-stock-dot out" /> Out of Stock (0 Available)
+                  Out of Stock
                 </span>
               ) : stockCount <= 5 ? (
                 <span className="pdp-stock-badge pdp-stock-badge-low">
-                  <span className="pdp-stock-dot low" /> ⚡ Only {stockCount} Left in Stock
+                  Only {stockCount} left
                 </span>
               ) : (
                 <span className="pdp-stock-badge pdp-stock-badge-in">
-                  <span className="pdp-stock-dot in" /> ● In Stock ({stockCount} pieces available)
+                  In Stock
                 </span>
               )}
             </div>
@@ -498,17 +473,12 @@ export function SareeDetailFullPage({ saree, onBack }: SareeDetailFullPageProps)
 
             <div className="pdp-price-row">
               {isOutOfStock ? (
-                <>
-                  <span className="pdp-price pdp-out-of-stock-price">Out of Stock</span>
-                  <span className="pdp-tax-badge" style={{ color: '#ef4444', fontWeight: 600 }}>
-                    Unavailable for direct booking · Add to Bag or Consult Stylist
-                  </span>
-                </>
+                <span className="pdp-price pdp-out-of-stock-price">Out of Stock</span>
               ) : (
                 <>
                   <span className="pdp-price">{formattedPrice}</span>
-                  <span className="pdp-tax-badge">
-                    {currentSaree.taxNotice || 'Taxes Included · Free Insured Dispatch'}
+                  <span style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                    Inclusive of all taxes
                   </span>
                 </>
               )}
@@ -519,23 +489,8 @@ export function SareeDetailFullPage({ saree, onBack }: SareeDetailFullPageProps)
           <p className="pdp-description">
             {currentSaree.detail ||
               currentSaree.description ||
-              'A magnificent heirloom handloom masterpiece woven with certified natural silk and traditional gold zari motifs, curated for milestone celebrations and lifetime memories.'}
+              'Handloom silk saree woven with traditional zari motifs.'}
           </p>
-
-          {/* Key Trust Highlights */}
-          <div className="pdp-highlights-row">
-            {(Array.isArray(currentSaree.highlights) && currentSaree.highlights.length > 0
-              ? currentSaree.highlights
-              : ['Tested Gold Zari', 'Free Delivery in 3–5 Days', 'Blouse Piece Included']
-            ).map((h: string, idx: number) => (
-              <div key={idx} className="pdp-highlight-chip">
-                <Sparkles size={14} className="text-gold" />
-                <span>{h}</span>
-              </div>
-            ))}
-          </div>
-
-          <hr className="pdp-divider" />
 
           {/* Quantity Selector & Main Action Buttons */}
           <div className="pdp-actions-section">
@@ -605,22 +560,9 @@ export function SareeDetailFullPage({ saree, onBack }: SareeDetailFullPageProps)
                 title={isOutOfStock ? 'Out of Stock - Cannot book this item directly' : 'Proceed to immediate booking'}
               >
                 <Zap size={18} />
-                <span>{isOutOfStock ? 'Cannot Book (Out of Stock)' : 'Book Now'}</span>
+                <span>{isOutOfStock ? 'Out of Stock' : 'Book Now'}</span>
               </Button>
             </div>
-
-            {/* Support Mail Consultation */}
-            <a
-              href={`mailto:support@bamascollections.com?subject=Inquiry%20regarding%20${encodeURIComponent(currentSaree.name)}`}
-              className="pdp-wa-link"
-              style={{
-                background: 'rgba(9, 35, 48, 0.05)',
-                color: '#092330',
-                border: '1px solid rgba(212, 175, 55, 0.35)',
-              }}
-            >
-              <span>Questions? Inquire with Atelier Support Mail Desk</span>
-            </a>
           </div>
 
           {/* Clean Specification Tabs */}

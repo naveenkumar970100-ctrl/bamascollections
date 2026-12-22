@@ -326,38 +326,45 @@ export default function AdminPage() {
     setTimeout(() => setToastMsg(null), 3500);
   };
 
-  // Fetch all live data from backend
+  // Fetch all data from database progressively so fast endpoints render immediately
   const fetchAllData = async () => {
     try {
       setRefreshing(true);
-      const [statsRes, ordersRes, inquiriesRes, productsRes, usersRes, configRes, reviewsRes, paymentsRes, methodsRes, activeMethodRes] = await Promise.all([
-        api.admin.getStats().catch(() => ({ data: null })),
-        api.admin.getOrders().catch(() => ({ data: [] })),
-        api.admin.getInquiries().catch(() => ({ data: [] })),
-        api.products.getAll().catch(() => ({ data: [] })),
-        api.admin.getUsers().catch(() => ({ data: [] })),
-        api.siteConfig.get().catch(() => ({ data: null })),
-        api.admin.getReviews().catch(() => ({ data: [] })),
-        api.payments.getAll().catch(() => ({ data: { payments: [], stats: null } })),
-        api.payments.getMethods().catch(() => ({ data: [] })),
-        api.payments.getActiveMethod().catch(() => ({ data: null })),
+      await Promise.allSettled([
+        api.admin.getStats().then((res) => {
+          if (res?.data) setStats(res.data);
+        }),
+        api.admin.getOrders().then((res) => {
+          if (res?.data) setOrders(res.data);
+        }),
+        api.admin.getInquiries().then((res) => {
+          if (res?.data) setInquiries(res.data);
+        }),
+        api.products.getAll().then((res) => {
+          if (res?.data) setProducts(res.data);
+        }),
+        api.admin.getUsers().then((res) => {
+          if (res?.data) setCustomers(res.data);
+        }),
+        api.siteConfig.get().then((res) => {
+          if (res?.data) setSiteConfig(res.data);
+        }),
+        api.admin.getReviews().then((res) => {
+          if (res?.data) setReviews(res.data);
+        }),
+        api.payments.getAll().then((res) => {
+          if (res?.data?.payments) {
+            setPayments(res.data.payments);
+            if (res.data.stats) setPaymentStats(res.data.stats);
+          }
+        }),
+        api.payments.getMethods().then((res) => {
+          if (res?.data) setPaymentMethods(res.data);
+        }),
+        api.payments.getActiveMethod().then((res) => {
+          if (res?.data) setActivePaymentMethod(res.data);
+        }),
       ]);
-
-      if (statsRes.data) setStats(statsRes.data);
-      if (ordersRes.data) setOrders(ordersRes.data);
-      if (inquiriesRes.data) setInquiries(inquiriesRes.data);
-      if (productsRes.data) {
-        setProducts(productsRes.data);
-      }
-      if (usersRes.data) setCustomers(usersRes.data);
-      if (configRes.data) setSiteConfig(configRes.data);
-      if (reviewsRes.data) setReviews(reviewsRes.data);
-      if (paymentsRes.data?.payments) {
-        setPayments(paymentsRes.data.payments);
-        if (paymentsRes.data.stats) setPaymentStats(paymentsRes.data.stats);
-      }
-      if (methodsRes.data) setPaymentMethods(methodsRes.data);
-      if (activeMethodRes.data) setActivePaymentMethod(activeMethodRes.data);
     } catch (err: any) {
       console.error('Failed to load admin data:', err);
     } finally {
@@ -559,7 +566,7 @@ export default function AdminPage() {
       setSelectedBookingOrder((prev: any) =>
         prev && prev._id === orderId ? { ...prev, status: newStatus } : prev
       );
-      showNotification(`Order status updated to "${newStatus}" in MongoDB Atlas!`);
+      showNotification(`Order status updated to "${newStatus}".`);
       fetchAllData();
     } catch (err: any) {
       showNotification(`Error: ${err.message}`);
@@ -575,7 +582,7 @@ export default function AdminPage() {
       setSelectedBookingOrder((prev: any) =>
         prev && prev._id === orderId ? null : prev
       );
-      showNotification(`Order #${orderId?.slice(-6).toUpperCase()} permanently deleted from database.`);
+      showNotification(`Order #${orderId?.slice(-6).toUpperCase()} deleted.`);
       fetchAllData();
     } catch (err: any) {
       showNotification(`Error deleting order: ${err.message}`);
@@ -856,7 +863,7 @@ export default function AdminPage() {
           image: url,
           images: Array.from(new Set([url, ...(prev.images || [])])),
         }));
-        showNotification('✨ Primary cover photo uploaded directly to Cloudinary!');
+        showNotification('Cover photo uploaded.');
       }
     } catch (err: any) {
       console.warn('Direct upload error, reading as Data URL:', err);
@@ -868,7 +875,7 @@ export default function AdminPage() {
           image: dataUrl,
           images: Array.from(new Set([dataUrl, ...(prev.images || [])])),
         }));
-        showNotification('Primary image loaded. Will sync to Cloudinary on save.');
+        showNotification('Image loaded.');
       };
       reader.readAsDataURL(file);
     } finally {
@@ -1146,7 +1153,7 @@ export default function AdminPage() {
     try {
       await api.siteConfig.update(siteConfig);
       queryClient.invalidateQueries({ queryKey: ['siteConfig'] });
-      showNotification('Branding & Site Configuration saved in database!');
+      showNotification('Settings saved.');
     } catch (err: any) {
       showNotification(`Error: ${err.message}`);
     }
@@ -1162,52 +1169,15 @@ export default function AdminPage() {
     return () => window.removeEventListener('bamas_auth_changed', handleAuthSync);
   }, []);
 
-  const [adminEmail, setAdminEmail] = useState('');
-  const [adminPassword, setAdminPassword] = useState('');
-  const [showAdminPassword, setShowAdminPassword] = useState(false);
-  const [adminLoggingIn, setAdminLoggingIn] = useState(false);
-  const [adminLoginError, setAdminLoginError] = useState<string | null>(null);
-
   const hasToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('bamas_token'));
   const activeUser = hasToken ? (user || localAdminUser) : null;
   const isAdmin = Boolean(ready && activeUser?.role === 'admin');
 
-  const handleDirectAdminLogin = async (e?: React.FormEvent, customEmail?: string, customPass?: string) => {
-    if (e) e.preventDefault();
-    const loginIdentifier = (customEmail ?? adminEmail).trim();
-    const loginPass = customPass ?? adminPassword;
-
-    if (!loginIdentifier || !loginPass) {
-      setAdminLoginError('Please enter both email and password.');
-      return;
+  useEffect(() => {
+    if (ready && !isAdmin) {
+      navigate({ to: '/login', replace: true });
     }
-
-    setAdminLoginError(null);
-    setAdminLoggingIn(true);
-
-    try {
-      const res = await api.auth.login({
-        identifier: loginIdentifier,
-        password: loginPass,
-      });
-
-      if (res.data?.role !== 'admin') {
-        api.auth.logout();
-        setLocalAdminUser(null);
-        window.dispatchEvent(new Event('bamas_auth_changed'));
-        throw new Error('This account does not have administrator privileges. Please sign in with an authorized admin account.');
-      }
-
-      setLocalAdminUser(res.data);
-      window.dispatchEvent(new Event('bamas_auth_changed'));
-      showNotification('✨ Welcome to Bamas Admin Dashboard!');
-      fetchAllData();
-    } catch (err: any) {
-      setAdminLoginError(err.message || 'Invalid administrator credentials. Please check and try again.');
-    } finally {
-      setAdminLoggingIn(false);
-    }
-  };
+  }, [ready, isAdmin, navigate]);
 
   const handleSignOut = async () => {
     try {
@@ -1342,270 +1312,11 @@ export default function AdminPage() {
     );
   });
 
-  if (!ready) {
-    return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: 'linear-gradient(180deg, #061821 0%, #0b222f 50%, #061821 100%)',
-          color: '#d4af37',
-          fontFamily: 'Manrope, sans-serif',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.95rem', fontWeight: 600 }}>
-          <RefreshCw size={18} className="animate-spin" />
-          <span>Verifying session...</span>
-        </div>
-      </div>
-    );
+  if (!ready || !isAdmin) {
+    return null;
   }
 
-  // Dedicated Executive Admin Portal Sign-In View (When signed out or unauthenticated)
-  if (!isAdmin) {
-    return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '2rem 1rem',
-          background: 'linear-gradient(180deg, #061821 0%, #0b222f 50%, #061821 100%)',
-          fontFamily: 'Manrope, sans-serif',
-        }}
-      >
-        <div
-          style={{
-            maxWidth: '460px',
-            width: '100%',
-            background: 'rgba(10, 34, 47, 0.85)',
-            backdropFilter: 'blur(16px)',
-            borderRadius: '1.25rem',
-            padding: '2.5rem 2rem',
-            boxShadow: '0 24px 60px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(212, 175, 55, 0.3)',
-            border: '1px solid rgba(212, 175, 55, 0.3)',
-            textAlign: 'center',
-            color: '#ffffff',
-          }}
-        >
-          {/* Atelier Brand Crest */}
-          <div
-            style={{
-              width: '68px',
-              height: '68px',
-              margin: '0 auto 1.25rem',
-              borderRadius: '50%',
-              background: 'linear-gradient(135deg, rgba(212, 175, 55, 0.2) 0%, rgba(9, 35, 48, 0.8) 100%)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              border: '1.5px solid #d4af37',
-              boxShadow: '0 8px 24px rgba(212, 175, 55, 0.25)',
-            }}
-          >
-            <ShieldCheck size={34} style={{ color: '#d4af37' }} />
-          </div>
 
-          <h1
-            style={{
-              fontFamily: 'Cormorant Garamond, serif',
-              fontSize: '2rem',
-              fontWeight: 700,
-              color: '#d4af37',
-              margin: '0 0 0.35rem',
-              letterSpacing: '0.5px',
-            }}
-          >
-            Bamas Administration Suite
-          </h1>
-          <p
-            style={{
-              color: '#94a3b8',
-              fontSize: '0.88rem',
-              lineHeight: '1.5',
-              margin: '0 0 1.75rem',
-            }}
-          >
-            Sign in with authorized administrator credentials to manage live collections, bookings, and customer inquiries.
-          </p>
-
-          {adminLoginError && (
-            <div
-              style={{
-                padding: '0.75rem 1rem',
-                borderRadius: '8px',
-                background: 'rgba(239, 68, 68, 0.15)',
-                border: '1px solid rgba(239, 68, 68, 0.4)',
-                color: '#fca5a5',
-                fontSize: '0.82rem',
-                marginBottom: '1.25rem',
-                textAlign: 'left',
-                lineHeight: '1.4',
-              }}
-            >
-              {adminLoginError}
-            </div>
-          )}
-
-          <form onSubmit={(e) => handleDirectAdminLogin(e)} style={{ textAlign: 'left' }}>
-            <div style={{ marginBottom: '1.1rem' }}>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  color: '#e2e8f0',
-                  marginBottom: '0.35rem',
-                }}
-              >
-                Administrator Email / Username
-              </label>
-              <div style={{ position: 'relative' }}>
-                <Mail
-                  size={16}
-                  style={{
-                    position: 'absolute',
-                    left: '12px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: '#94a3b8',
-                  }}
-                />
-                <input
-                  type="text"
-                  required
-                  placeholder="admin@bamas.com"
-                  value={adminEmail}
-                  onChange={(e) => setAdminEmail(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '0.75rem 0.85rem 0.75rem 2.4rem',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(212, 175, 55, 0.35)',
-                    background: 'rgba(6, 24, 33, 0.8)',
-                    color: '#ffffff',
-                    fontSize: '0.9rem',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </div>
-            </div>
-
-            <div style={{ marginBottom: '1.4rem' }}>
-              <label
-                style={{
-                  display: 'block',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  color: '#e2e8f0',
-                  marginBottom: '0.35rem',
-                }}
-              >
-                Security Password
-              </label>
-              <div style={{ position: 'relative' }}>
-                <Lock
-                  size={16}
-                  style={{
-                    position: 'absolute',
-                    left: '12px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: '#94a3b8',
-                  }}
-                />
-                <input
-                  type={showAdminPassword ? 'text' : 'password'}
-                  required
-                  placeholder="Enter administrator password"
-                  value={adminPassword}
-                  onChange={(e) => setAdminPassword(e.target.value)}
-                  style={{
-                    width: '100%',
-                    padding: '0.75rem 2.5rem 0.75rem 2.4rem',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(212, 175, 55, 0.35)',
-                    background: 'rgba(6, 24, 33, 0.8)',
-                    color: '#ffffff',
-                    fontSize: '0.9rem',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowAdminPassword(!showAdminPassword)}
-                  style={{
-                    position: 'absolute',
-                    right: '10px',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    background: 'transparent',
-                    border: 'none',
-                    color: '#94a3b8',
-                    cursor: 'pointer',
-                    padding: '4px',
-                    display: 'flex',
-                    alignItems: 'center',
-                  }}
-                  title={showAdminPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showAdminPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <Button
-                type="submit"
-                size="lg"
-                disabled={adminLoggingIn}
-                style={{
-                  width: '100%',
-                  background: 'linear-gradient(135deg, #d4af37 0%, #b89326 100%)',
-                  color: '#061821',
-                  border: 'none',
-                  fontWeight: 700,
-                  fontSize: '0.95rem',
-                  letterSpacing: '0.3px',
-                  boxShadow: '0 6px 20px rgba(212, 175, 55, 0.3)',
-                  cursor: adminLoggingIn ? 'not-allowed' : 'pointer',
-                }}
-              >
-                {adminLoggingIn ? (
-                  <>
-                    <RefreshCw size={16} className="animate-spin" style={{ marginRight: '0.5rem' }} /> Authenticating...
-                  </>
-                ) : (
-                  <>
-                    Sign In to Admin Dashboard <ArrowRight size={16} style={{ marginLeft: '0.5rem' }} />
-                  </>
-                )}
-              </Button>
-
-              <a
-                href="/"
-                style={{
-                  marginTop: '0.5rem',
-                  textAlign: 'center',
-                  color: '#94a3b8',
-                  fontSize: '0.82rem',
-                  textDecoration: 'none',
-                  display: 'block',
-                }}
-              >
-                ← Return to Storefront
-              </a>
-            </div>
-          </form>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div
@@ -2025,7 +1736,7 @@ export default function AdminPage() {
           {/* TAB 1: OVERVIEW */}
           {activeTab === 'overview' && (
             <div>
-              {/* MOBILE ONLY: Clean Executive Summary Strip */}
+              {/* MOBILE ONLY: Clean Admin Summary Strip */}
               {isMobile && (
                 <div
                   style={{
@@ -2033,100 +1744,145 @@ export default function AdminPage() {
                     borderRadius: '12px',
                     padding: '0.85rem 1rem',
                     border: '1px solid #e2e8f0',
-                    boxShadow: '0 1px 4px rgba(9, 35, 48, 0.04)',
                     marginBottom: '0.85rem',
                     display: 'flex',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '0.75rem',
+                    gap: '0.65rem',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
-                    <img
-                      src={defaultLogoUrl}
-                      alt="Bamas Collection"
-                      style={{
-                        width: '36px',
-                        height: '36px',
-                        borderRadius: '8px',
-                        border: '1px solid rgba(212, 175, 55, 0.45)',
-                        objectFit: 'cover',
-                        flexShrink: 0,
-                      }}
-                    />
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                        <span
-                          style={{
-                            fontSize: '0.68rem',
-                            fontWeight: 700,
-                            letterSpacing: '0.05em',
-                            textTransform: 'uppercase',
-                            color: '#b59028',
-                          }}
-                        >
-                          Live Store
-                        </span>
-                        <span
-                          style={{
-                            width: '6px',
-                            height: '6px',
-                            borderRadius: '50%',
-                            background: '#22c55e',
-                            display: 'inline-block',
-                          }}
-                        />
-                      </div>
-                      <h2
-                        style={{
-                          margin: 0,
-                          fontSize: '0.96rem',
-                          fontWeight: 700,
-                          color: '#092330',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {activeUser?.name || 'Bamas Admin'}
-                      </h2>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => fetchAllData()}
-                    disabled={refreshing}
+                  <img
+                    src={defaultLogoUrl}
+                    alt="Bamas Collection"
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.3rem',
-                      padding: '0.4rem 0.7rem',
+                      width: '36px',
+                      height: '36px',
                       borderRadius: '8px',
                       border: '1px solid #e2e8f0',
-                      background: '#f8fafc',
-                      color: '#092330',
-                      fontSize: '0.74rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
+                      objectFit: 'cover',
                       flexShrink: 0,
                     }}
-                  >
-                    <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
-                    <span>Refresh</span>
-                  </button>
+                  />
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: '0.68rem',
+                        fontWeight: 600,
+                        letterSpacing: '0.05em',
+                        textTransform: 'uppercase',
+                        color: '#64748b',
+                      }}
+                    >
+                      Admin Dashboard
+                    </div>
+                    <h2
+                      style={{
+                        margin: 0,
+                        fontSize: '0.96rem',
+                        fontWeight: 700,
+                        color: '#092330',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {activeUser?.name || 'Bamas Admin'}
+                    </h2>
+                  </div>
                 </div>
               )}
 
-              {/* Metric KPI cards: 2 CARDS PER ROW ON MOBILE, 3 BALANCED CARDS PER ROW ON DESKTOP */}
+              {/* Metric KPI cards: Clean minimal 2-col on mobile, 3-col on desktop */}
+              {isMobile ? (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(2, 1fr)',
+                    gap: '0.65rem',
+                    marginBottom: '1.15rem',
+                  }}
+                >
+                  {[
+                    {
+                      title: 'Revenue',
+                      value: `₹${(paymentStats.totalRevenue || stats?.overview?.totalRevenue || 0).toLocaleString('en-IN')}`,
+                      icon: IndianRupee,
+                      tab: 'payments' as TabType,
+                    },
+                    {
+                      title: 'Bookings',
+                      value: stats?.overview?.totalOrders || orders.length,
+                      icon: CalendarCheck,
+                      tab: 'bookings' as TabType,
+                    },
+                    {
+                      title: 'Sarees',
+                      value: stats?.overview?.totalProducts || products.length,
+                      icon: ShoppingBag,
+                      tab: 'collections' as TabType,
+                    },
+                    {
+                      title: 'Customers',
+                      value: stats?.overview?.totalUsers || customers.length,
+                      icon: Users,
+                      tab: 'customers' as TabType,
+                    },
+                    {
+                      title: 'Reviews',
+                      value: reviews.length,
+                      icon: Star,
+                      tab: 'reviews' as TabType,
+                    },
+                    {
+                      title: 'Inquiries',
+                      value: inquiries.length,
+                      icon: MessageSquare,
+                      tab: 'inquiries' as TabType,
+                    },
+                  ].map((kpi, i) => {
+                    const Icon = kpi.icon;
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => {
+                          setActiveTab(kpi.tab);
+                          setIsEditingProductView(false);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        style={{
+                          background: '#ffffff',
+                          borderRadius: '12px',
+                          padding: '0.85rem',
+                          border: '1px solid #e2e8f0',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'flex-start',
+                          gap: '0.35rem',
+                          textAlign: 'left',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                          <span style={{ fontSize: '0.74rem', fontWeight: 600, color: '#64748b' }}>
+                            {kpi.title}
+                          </span>
+                          <Icon size={15} color="#64748b" />
+                        </div>
+                        <div style={{ fontSize: '1.3rem', fontWeight: 700, color: '#092330', lineHeight: 1.2 }}>
+                          {kpi.value}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
               <div
                 className="admin-kpi-grid"
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: isMobile
-                    ? 'repeat(2, 1fr)'
-                    : 'repeat(3, minmax(0, 1fr))',
-                  gap: isMobile ? '0.75rem' : '1.25rem',
-                  marginBottom: isMobile ? '1.25rem' : '1.75rem',
+                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                  gap: '1.25rem',
+                  marginBottom: '1.75rem',
                 }}
               >
                 {[
@@ -2317,34 +2073,23 @@ export default function AdminPage() {
                   );
                 })}
               </div>
+              )}
 
               {/* QUICK ACTIONS & RECENT STREAM */}
               {isMobile ? (
-                /* MOBILE REDESIGN: 2x2 Fast Actions Grid */
+                /* MOBILE REDESIGN: Clean 2x2 Quick Actions */
                 <div style={{ marginBottom: '1.25rem' }}>
-                  <div
+                  <h3
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      marginBottom: '0.65rem',
+                      margin: '0 0 0.6rem',
+                      fontSize: '0.88rem',
+                      fontWeight: 700,
+                      color: '#092330',
                     }}
                   >
-                    <h3
-                      style={{
-                        margin: 0,
-                        fontSize: '0.92rem',
-                        fontWeight: 700,
-                        color: '#092330',
-                        letterSpacing: '0.2px',
-                      }}
-                    >
-                      Quick Management
-                    </h3>
-                    <span style={{ fontSize: '0.7rem', color: '#688c99' }}>Instant Shortcuts</span>
-                  </div>
+                    Quick Actions
+                  </h3>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.6rem' }}>
-                    {/* Action 1: Add Saree */}
                     <button
                       type="button"
                       onClick={() => {
@@ -2355,155 +2100,79 @@ export default function AdminPage() {
                       }}
                       style={{
                         display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'flex-start',
-                        gap: '0.4rem',
-                        padding: '0.75rem',
-                        borderRadius: '10px',
-                        background: 'linear-gradient(135deg, #092330 0%, #10384c 100%)',
-                        border: '1px solid #d4af37',
-                        color: '#d4af37',
+                        alignItems: 'center',
+                        gap: '0.55rem',
+                        padding: '0.8rem',
+                        borderRadius: '12px',
+                        background: '#092330',
+                        border: 'none',
+                        color: '#ffffff',
                         cursor: 'pointer',
                         textAlign: 'left',
-                        boxShadow: '0 2px 8px rgba(9, 35, 48, 0.15)',
                       }}
                     >
-                      <div
-                        style={{
-                          width: '30px',
-                          height: '30px',
-                          borderRadius: '6px',
-                          background: 'rgba(212, 175, 55, 0.2)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Plus size={16} />
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#ffffff' }}>Add New Saree</div>
-                        <div style={{ fontSize: '0.66rem', color: '#c9b584' }}>Catalog piece</div>
-                      </div>
+                      <Plus size={16} color="#d4af37" style={{ flexShrink: 0 }} />
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>Add Saree</span>
                     </button>
 
-                    {/* Action 2: Manage Orders */}
                     <button
                       type="button"
                       onClick={() => setActiveTab('bookings')}
                       style={{
                         display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'flex-start',
-                        gap: '0.4rem',
-                        padding: '0.75rem',
-                        borderRadius: '10px',
+                        alignItems: 'center',
+                        gap: '0.55rem',
+                        padding: '0.8rem',
+                        borderRadius: '12px',
                         background: '#ffffff',
-                        border: '1px solid #dce8ec',
-                        borderTop: '2.5px solid #092330',
+                        border: '1px solid #e2e8f0',
+                        color: '#092330',
                         cursor: 'pointer',
                         textAlign: 'left',
-                        boxShadow: '0 2px 6px rgba(9, 35, 48, 0.03)',
                       }}
                     >
-                      <div
-                        style={{
-                          width: '30px',
-                          height: '30px',
-                          borderRadius: '6px',
-                          background: 'rgba(9, 35, 48, 0.08)',
-                          color: '#092330',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <CalendarCheck size={16} />
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#092330' }}>Manage Orders</div>
-                        <div style={{ fontSize: '0.66rem', color: '#688c99' }}>{orders.length} total orders</div>
-                      </div>
+                      <CalendarCheck size={16} color="#092330" style={{ flexShrink: 0 }} />
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>Orders</span>
                     </button>
 
-                    {/* Action 3: Client Chats */}
                     <button
                       type="button"
                       onClick={() => setActiveTab('inquiries')}
                       style={{
                         display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'flex-start',
-                        gap: '0.4rem',
-                        padding: '0.75rem',
-                        borderRadius: '10px',
+                        alignItems: 'center',
+                        gap: '0.55rem',
+                        padding: '0.8rem',
+                        borderRadius: '12px',
                         background: '#ffffff',
-                        border: '1px solid #dce8ec',
-                        borderTop: '2.5px solid #0e7490',
+                        border: '1px solid #e2e8f0',
+                        color: '#092330',
                         cursor: 'pointer',
                         textAlign: 'left',
-                        boxShadow: '0 2px 6px rgba(9, 35, 48, 0.03)',
                       }}
                     >
-                      <div
-                        style={{
-                          width: '30px',
-                          height: '30px',
-                          borderRadius: '6px',
-                          background: 'rgba(14, 116, 144, 0.1)',
-                          color: '#0e7490',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <MessageSquare size={16} />
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#092330' }}>Client Inquiries</div>
-                        <div style={{ fontSize: '0.66rem', color: '#0e7490' }}>
-                          {inquiries.filter((i: any) => i.status === 'New').length} pending reply
-                        </div>
-                      </div>
+                      <MessageSquare size={16} color="#092330" style={{ flexShrink: 0 }} />
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>Inquiries</span>
                     </button>
 
-                    {/* Action 4: Settings */}
                     <button
                       type="button"
                       onClick={() => setActiveTab('settings')}
                       style={{
                         display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'flex-start',
-                        gap: '0.4rem',
-                        padding: '0.75rem',
-                        borderRadius: '10px',
+                        alignItems: 'center',
+                        gap: '0.55rem',
+                        padding: '0.8rem',
+                        borderRadius: '12px',
                         background: '#ffffff',
-                        border: '1px solid #dce8ec',
-                        borderTop: '2.5px solid #d4af37',
+                        border: '1px solid #e2e8f0',
+                        color: '#092330',
                         cursor: 'pointer',
                         textAlign: 'left',
-                        boxShadow: '0 2px 6px rgba(9, 35, 48, 0.03)',
                       }}
                     >
-                      <div
-                        style={{
-                          width: '30px',
-                          height: '30px',
-                          borderRadius: '6px',
-                          background: 'rgba(212, 175, 55, 0.12)',
-                          color: '#997510',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <Settings size={16} />
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#092330' }}>Store Settings</div>
-                        <div style={{ fontSize: '0.66rem', color: '#688c99' }}>Hero & branding</div>
-                      </div>
+                      <Settings size={16} color="#092330" style={{ flexShrink: 0 }} />
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>Settings</span>
                     </button>
                   </div>
                 </div>
@@ -2856,23 +2525,22 @@ export default function AdminPage() {
                 </div>
               )}
 
-              {/* LIVE COLLECTIONS SHOWCASE (STORED IN MONGODB DATABASE) */}
+              {/* COLLECTIONS SHOWCASE */}
               <div
                 style={{
                   background: '#ffffff',
-                  borderRadius: isMobile ? '10px' : '0.75rem',
-                  padding: isMobile ? '1rem 0.85rem' : '1.5rem',
-                  border: '1px solid #dce8ec',
-                  boxShadow: '0 2px 10px rgba(9, 35, 48, 0.04)',
+                  borderRadius: '12px',
+                  padding: isMobile ? '1rem' : '1.5rem',
+                  border: '1px solid #e2e8f0',
                   marginBottom: '1.5rem',
                 }}
               >
                 {/* Header */}
                 <div
                   style={{
-                    marginBottom: isMobile ? '0.75rem' : '1.25rem',
-                    paddingBottom: isMobile ? '0.65rem' : '1rem',
-                    borderBottom: '1px solid #edf4f7',
+                    marginBottom: '0.85rem',
+                    paddingBottom: '0.85rem',
+                    borderBottom: '1px solid #f1f5f9',
                   }}
                 >
                   <div
@@ -2880,9 +2548,8 @@ export default function AdminPage() {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      flexWrap: isMobile ? 'nowrap' : 'wrap',
-                      gap: '0.5rem',
-                      marginBottom: '0.35rem',
+                      flexWrap: 'wrap',
+                      gap: '0.75rem',
                     }}
                   >
                     <div>
@@ -2896,45 +2563,30 @@ export default function AdminPage() {
                       >
                         <span
                           style={{
-                            fontSize: '0.68rem',
-                            fontWeight: 700,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.08em',
-                            color: '#d4af37',
+                            display: 'none',
                           }}
                         >
                           Live Storefront
                         </span>
-                        <span
-                          style={{
-                            fontSize: '0.68rem',
-                            background: 'rgba(16, 185, 129, 0.12)',
-                            color: '#047857',
-                            padding: '0.12rem 0.45rem',
-                            borderRadius: '999px',
-                            fontWeight: 600,
-                            border: '1px solid rgba(16, 185, 129, 0.3)',
-                          }}
-                        >
+                        <span style={{ display: 'none' }}>
                           ● {products.length} Sarees
                         </span>
                       </div>
                       <h3
                         style={{
                           margin: 0,
-                          fontSize: isMobile ? '1.15rem' : '1.35rem',
+                          fontSize: isMobile ? '1.1rem' : '1.35rem',
                           fontFamily: 'Cormorant Garamond, serif',
                           fontWeight: 700,
                           color: '#092330',
                           lineHeight: 1.2,
                         }}
                       >
-                        All Saree Collections
+                        All Saree Collections ({products.length})
                       </h3>
                       {!isMobile && (
-                        <p style={{ margin: '0.25rem 0 0', fontSize: '0.82rem', color: '#688c99' }}>
-                          Direct real-time view of catalog items stored in MongoDB. Any saree added or updated here
-                          instantly reflects on the public Home page and Collections page.
+                        <p style={{ margin: '0.25rem 0 0', fontSize: '0.82rem', color: '#64748b' }}>
+                          Manage your saree collection.
                         </p>
                       )}
                     </div>
@@ -2943,7 +2595,7 @@ export default function AdminPage() {
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '0.35rem',
+                        gap: '0.5rem',
                         flexShrink: 0,
                       }}
                     >
@@ -2954,15 +2606,14 @@ export default function AdminPage() {
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '0.3rem',
-                          padding: isMobile ? '0.4rem 0.65rem' : '0.5rem 0.95rem',
-                          borderRadius: '6px',
-                          background: 'linear-gradient(135deg, #092330 0%, #123747 100%)',
-                          color: '#d4af37',
-                          border: '1px solid #d4af37',
-                          fontSize: isMobile ? '0.74rem' : '0.82rem',
+                          padding: isMobile ? '0.45rem 0.75rem' : '0.5rem 0.95rem',
+                          borderRadius: '8px',
+                          background: '#092330',
+                          color: '#ffffff',
+                          border: 'none',
+                          fontSize: isMobile ? '0.76rem' : '0.82rem',
                           fontWeight: 600,
                           cursor: 'pointer',
-                          boxShadow: '0 2px 8px rgba(9, 35, 48, 0.15)',
                           whiteSpace: 'nowrap',
                         }}
                       >
@@ -2979,18 +2630,18 @@ export default function AdminPage() {
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '0.3rem',
-                          padding: isMobile ? '0.4rem 0.65rem' : '0.5rem 0.85rem',
-                          borderRadius: '6px',
-                          background: 'rgba(212, 175, 55, 0.1)',
-                          color: '#997510',
-                          border: '1px solid rgba(212, 175, 55, 0.35)',
-                          fontSize: isMobile ? '0.74rem' : '0.82rem',
+                          padding: isMobile ? '0.45rem 0.75rem' : '0.5rem 0.85rem',
+                          borderRadius: '8px',
+                          background: '#f8fafc',
+                          color: '#092330',
+                          border: '1px solid #cbd5e1',
+                          fontSize: isMobile ? '0.76rem' : '0.82rem',
                           fontWeight: 600,
                           cursor: 'pointer',
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        {isMobile ? 'Studio' : 'Studio View'} <ArrowRight size={12} />
+                        {isMobile ? 'View All' : 'Studio View'} <ArrowRight size={12} />
                       </button>
                     </div>
                   </div>
@@ -2999,18 +2650,18 @@ export default function AdminPage() {
                   <div
                     style={{
                       position: 'relative',
-                      width: isMobile ? '100%' : '260px',
-                      marginTop: isMobile ? '0.65rem' : '0.75rem',
+                      width: isMobile ? '100%' : '280px',
+                      marginTop: '0.85rem',
                     }}
                   >
                     <Search
                       size={14}
                       style={{
                         position: 'absolute',
-                        left: '10px',
+                        left: '11px',
                         top: '50%',
                         transform: 'translateY(-50%)',
-                        color: '#688c99',
+                        color: '#64748b',
                       }}
                     />
                     <input
@@ -3020,12 +2671,13 @@ export default function AdminPage() {
                       onChange={(e) => setOverviewProductSearch(e.target.value)}
                       style={{
                         width: '100%',
-                        padding: '0.45rem 0.65rem 0.45rem 1.85rem',
-                        borderRadius: '6px',
-                        border: '1px solid #dce8ec',
-                        background: '#f8fafb',
-                        fontSize: '0.8rem',
+                        padding: '0.5rem 0.75rem 0.5rem 2rem',
+                        borderRadius: '8px',
+                        border: '1px solid #e2e8f0',
+                        background: '#f8fafc',
+                        fontSize: '0.82rem',
                         color: '#092330',
+                        boxSizing: 'border-box',
                       }}
                     />
                   </div>
@@ -3108,7 +2760,7 @@ export default function AdminPage() {
                         <ShoppingBag size={28} style={{ color: '#d4af37', margin: '0 auto 0.5rem' }} />
                         <h4 style={{ margin: '0 0 0.35rem', fontSize: '1rem', color: '#092330' }}>
                           {products.length === 0
-                            ? 'No Saree Collections in Database Yet'
+                            ? 'No Saree Collections Yet'
                             : 'No Sarees Match Your Filter'}
                         </h4>
                         <p
@@ -3121,7 +2773,7 @@ export default function AdminPage() {
                           }}
                         >
                           {products.length === 0
-                            ? 'Admins can add handcrafted sarees directly to MongoDB Atlas from here.'
+                            ? 'Add handcrafted sarees to your collection from here.'
                             : 'Try adjusting your search terms or selecting a different category filter.'}
                         </p>
                         <button
@@ -3755,820 +3407,402 @@ export default function AdminPage() {
             <div>
               {selectedBookingOrder ? (
                 /* ======================================================== */
-                /* FULL BOOKING DETAILS STUDIO                              */
+                /* BOOKING DETAILS                                          */
                 /* ======================================================== */
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', paddingBottom: '2.5rem' }}>
-                  {/* Top Control Bar with Back Button */}
-                  <div
-                    style={{
-                      background: '#ffffff',
-                      borderRadius: '12px',
-                      padding: '0.85rem 1rem',
-                      border: '1px solid #dce8ec',
-                      borderTop: '3px solid #d4af37',
-                      boxShadow: '0 2px 8px rgba(9, 35, 48, 0.04)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: '0.65rem',
-                    }}
-                  >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', paddingBottom: '2.5rem', maxWidth: '880px' }}>
+                  {/* Top Bar */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <button
                       type="button"
                       onClick={() => setSelectedBookingOrder(null)}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '0.45rem',
-                        padding: '0.45rem 0.95rem',
+                        gap: '0.35rem',
+                        padding: '0.38rem 0.75rem',
                         borderRadius: '8px',
-                        border: '1px solid #dce8ec',
-                        background: '#f8fafb',
+                        border: '1px solid #e2e8f0',
+                        background: '#ffffff',
                         color: '#092330',
-                        fontSize: '0.82rem',
-                        fontWeight: 700,
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
                         cursor: 'pointer',
-                        transition: 'all 0.15s ease',
                       }}
                     >
-                      <ArrowLeft size={16} /> Back to Bookings
+                      <ArrowLeft size={15} /> Back
                     </button>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                       <span
                         style={{
-                          fontFamily: 'monospace',
-                          fontWeight: 800,
-                          fontSize: '0.85rem',
-                          color: '#092330',
-                          background: 'rgba(212, 175, 55, 0.15)',
+                          fontSize: '0.7rem',
+                          color: selectedBookingOrder.isPaid ? '#047857' : '#b91c1c',
+                          fontWeight: 600,
+                          background: selectedBookingOrder.isPaid ? '#ecfdf5' : '#fef2f2',
                           padding: '0.2rem 0.6rem',
-                          borderRadius: '6px',
-                          border: '1px solid rgba(212, 175, 55, 0.35)',
+                          borderRadius: '999px',
                         }}
                       >
-                        #{selectedBookingOrder._id?.slice(-6).toUpperCase()}
+                        {selectedBookingOrder.isPaid ? 'Paid' : 'Pending'}
                       </span>
-                      {selectedBookingOrder.isPaid ? (
-                        <span
-                          style={{
-                            fontSize: '0.7rem',
-                            color: '#047857',
-                            fontWeight: 700,
-                            background: 'rgba(16, 185, 129, 0.12)',
-                            padding: '0.18rem 0.55rem',
-                            borderRadius: '999px',
-                            border: '1px solid rgba(16, 185, 129, 0.25)',
-                          }}
-                        >
-                          ● Paid
-                        </span>
-                      ) : (
-                        <span
-                          style={{
-                            fontSize: '0.7rem',
-                            color: '#b91c1c',
-                            fontWeight: 700,
-                            background: 'rgba(239, 68, 68, 0.1)',
-                            padding: '0.18rem 0.55rem',
-                            borderRadius: '999px',
-                            border: '1px solid rgba(239, 68, 68, 0.25)',
-                          }}
-                        >
-                          ● Payment Pending
-                        </span>
-                      )}
                       <span
                         style={{
-                          padding: '0.18rem 0.65rem',
+                          padding: '0.2rem 0.6rem',
                           borderRadius: '999px',
-                          fontSize: '0.72rem',
-                          fontWeight: 700,
+                          fontSize: '0.7rem',
+                          fontWeight: 600,
                           background:
-                            selectedBookingOrder.status === 'Delivered'
-                              ? 'rgba(16, 185, 129, 0.14)'
-                              : selectedBookingOrder.status === 'Accepted'
-                              ? 'rgba(16, 185, 129, 0.16)'
+                            selectedBookingOrder.status === 'Delivered' || selectedBookingOrder.status === 'Accepted'
+                              ? '#ecfdf5'
                               : selectedBookingOrder.status === 'Shipped'
-                              ? 'rgba(14, 116, 144, 0.14)'
+                              ? '#f0f9ff'
                               : selectedBookingOrder.status === 'Cancelled'
-                              ? 'rgba(239, 68, 68, 0.14)'
-                              : selectedBookingOrder.status === 'Processing'
-                              ? 'rgba(212, 175, 55, 0.18)'
-                              : 'rgba(217, 119, 6, 0.15)',
+                              ? '#fef2f2'
+                              : '#fef3c7',
                           color:
-                            selectedBookingOrder.status === 'Delivered'
-                              ? '#047857'
-                              : selectedBookingOrder.status === 'Accepted'
+                            selectedBookingOrder.status === 'Delivered' || selectedBookingOrder.status === 'Accepted'
                               ? '#047857'
                               : selectedBookingOrder.status === 'Shipped'
-                              ? '#0e7490'
+                              ? '#0369a1'
                               : selectedBookingOrder.status === 'Cancelled'
                               ? '#b91c1c'
-                              : selectedBookingOrder.status === 'Processing'
-                              ? '#997510'
-                              : '#b45309',
-                          border: '1px solid rgba(0,0,0,0.08)',
+                              : '#92400e',
                         }}
                       >
-                        ● {selectedBookingOrder.status === 'Placed' ? 'Placed (Awaiting Acceptance)' : selectedBookingOrder.status}
+                        {selectedBookingOrder.status}
                       </span>
                     </div>
                   </div>
 
-                  {/* Booking Date & Overview Banner */}
+                  {/* Card 1: Order Summary & Status Action */}
                   <div
                     style={{
-                      background: 'linear-gradient(135deg, #092330 0%, #163e52 100%)',
-                      borderRadius: '12px',
-                      padding: '1.25rem 1.35rem',
-                      color: '#ffffff',
-                      boxShadow: '0 4px 15px rgba(9, 35, 48, 0.12)',
+                      background: '#ffffff',
+                      borderRadius: '10px',
+                      border: '1px solid #e2e8f0',
+                      padding: '1rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '0.85rem' }}>
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700, color: '#092330' }}>
+                          Order #{selectedBookingOrder._id?.slice(-6).toUpperCase()}
+                        </h3>
+                        <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: '#64748b' }}>
+                          {selectedBookingOrder.user?.name || selectedBookingOrder.shippingAddress?.fullName || 'Customer'} ·{' '}
+                          {new Date(selectedBookingOrder.createdAt).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </p>
+                      </div>
+                      <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#092330', whiteSpace: 'nowrap' }}>
+                        ₹{(selectedBookingOrder.totalPrice || 0).toLocaleString('en-IN')}
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '0.5rem',
+                        alignItems: 'center',
+                        paddingTop: '0.75rem',
+                        borderTop: '1px solid #f1f5f9',
+                      }}
+                    >
+                      <select
+                        value={selectedBookingOrder.status}
+                        onChange={(e) => handleUpdateOrderStatus(selectedBookingOrder._id, e.target.value)}
+                        style={{
+                          flex: 1,
+                          minWidth: '140px',
+                          boxSizing: 'border-box',
+                          padding: '0.5rem 0.7rem',
+                          borderRadius: '8px',
+                          border: '1px solid #cbd5e1',
+                          background: '#ffffff',
+                          fontSize: '0.82rem',
+                          fontWeight: 600,
+                          color: '#092330',
+                          cursor: 'pointer',
+                          outline: 'none',
+                        }}
+                      >
+                        <option value="Placed">Placed</option>
+                        <option value="Accepted">Accepted</option>
+                        <option value="Confirmed">Confirmed</option>
+                        <option value="Processing">Processing</option>
+                        <option value="Shipped">Shipped</option>
+                        <option value="Delivered">Delivered</option>
+                        <option value="Cancelled">Cancelled</option>
+                      </select>
+
+                      {selectedBookingOrder.status === 'Placed' && (
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateOrderStatus(selectedBookingOrder._id, 'Accepted')}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '0.35rem',
+                            padding: '0.5rem 0.95rem',
+                            borderRadius: '8px',
+                            border: 'none',
+                            background: '#092330',
+                            color: '#ffffff',
+                            fontSize: '0.82rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          <CheckCircle2 size={14} /> Accept Order
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Card 2: Items & Total */}
+                  <div
+                    style={{
+                      background: '#ffffff',
+                      borderRadius: '10px',
+                      border: '1px solid #e2e8f0',
+                      padding: '1rem',
+                    }}
+                  >
+                    <h4 style={{ margin: '0 0 0.7rem', fontSize: '0.88rem', fontWeight: 700, color: '#092330' }}>
+                      Items ({selectedBookingOrder.orderItems?.length || 0})
+                    </h4>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                      {selectedBookingOrder.orderItems?.map((item: any, idx: number) => {
+                        const drapeImg = toImg(item.image) || defaultIvoryUrl;
+                        return (
+                          <div
+                            key={idx}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.75rem',
+                              paddingBottom: idx < (selectedBookingOrder.orderItems?.length || 1) - 1 ? '0.65rem' : 0,
+                              borderBottom: idx < (selectedBookingOrder.orderItems?.length || 1) - 1 ? '1px solid #f1f5f9' : 'none',
+                            }}
+                          >
+                            <div
+                              onClick={() => setFullscreenBookingImage(drapeImg)}
+                              title="Tap to view image"
+                              style={{
+                                width: '56px',
+                                height: '70px',
+                                borderRadius: '6px',
+                                overflow: 'hidden',
+                                border: '1px solid #e2e8f0',
+                                background: '#f8fafc',
+                                flexShrink: 0,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <img
+                                src={drapeImg}
+                                alt={item.name}
+                                loading="lazy"
+                                decoding="async"
+                                onError={(e) => {
+                                  (e.currentTarget as HTMLImageElement).src = defaultIvoryUrl;
+                                }}
+                                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                              />
+                            </div>
+
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div
+                                style={{
+                                  fontSize: '0.86rem',
+                                  fontWeight: 600,
+                                  color: '#092330',
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                }}
+                              >
+                                {item.name}
+                              </div>
+                              <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '0.15rem' }}>
+                                ₹{(item.price || 0).toLocaleString('en-IN')} × {item.qty || 1}
+                              </div>
+                            </div>
+
+                            <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#092330', flexShrink: 0 }}>
+                              ₹{((item.price || 0) * (item.qty || 1)).toLocaleString('en-IN')}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div
+                      style={{
+                        borderTop: '1px solid #e2e8f0',
+                        marginTop: '0.75rem',
+                        paddingTop: '0.65rem',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: '0.82rem',
+                      }}
+                    >
+                      <span style={{ color: '#64748b' }}>Shipping: Free</span>
+                      <span style={{ fontWeight: 700, color: '#092330', fontSize: '0.92rem' }}>
+                        Total: ₹{(selectedBookingOrder.totalPrice || 0).toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Card 3: Customer, Delivery & Payment */}
+                  <div
+                    style={{
+                      background: '#ffffff',
+                      borderRadius: '10px',
+                      border: '1px solid #e2e8f0',
+                      padding: '1rem',
                       display: 'flex',
-                      flexDirection: isMobile ? 'column' : 'row',
-                      justifyContent: 'space-between',
-                      alignItems: isMobile ? 'flex-start' : 'center',
+                      flexDirection: 'column',
                       gap: '0.85rem',
                     }}
                   >
+                    {/* Customer */}
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: '#d4af37', fontWeight: 700 }}>
-                          Booking Drape Studio
-                        </span>
-                        <span style={{ fontSize: '0.68rem', color: '#8cabb8' }}>·</span>
-                        <span style={{ fontSize: '0.72rem', color: '#c5d9e2', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <Clock size={12} color="#d4af37" />
-                          Placed: {new Date(selectedBookingOrder.createdAt).toLocaleDateString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
-                        <span style={{ fontSize: '0.68rem', color: '#8cabb8' }}>·</span>
-                        <span style={{ fontSize: '0.72rem', color: '#6ee7b7', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <CheckCircle2 size={12} color="#10b981" />
-                          Paid via UPI on {new Date(selectedBookingOrder.paidAt || selectedBookingOrder.createdAt).toLocaleDateString('en-IN', {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
+                      <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.3rem' }}>
+                        Customer
                       </div>
-                      <h3 style={{ margin: 0, fontSize: isMobile ? '1.25rem' : '1.5rem', fontFamily: 'Cormorant Garamond, serif', fontWeight: 700, color: '#f5efe6' }}>
-                        Booking #{selectedBookingOrder._id?.slice(-8).toUpperCase()}
-                      </h3>
-                      <p style={{ margin: '0.25rem 0 0', fontSize: '0.82rem', color: '#9eb4c0' }}>
-                        Order for {selectedBookingOrder.user?.name || selectedBookingOrder.shippingAddress?.fullName || 'Patron'} ({selectedBookingOrder.orderItems?.length || 0} drape{selectedBookingOrder.orderItems?.length === 1 ? '' : 's'})
-                        {selectedBookingOrder.paymentResult?.id && (
-                          <span style={{ marginLeft: '0.5rem', color: '#d4af37', fontFamily: 'monospace', fontSize: '0.76rem' }}>
-                            Txn: {selectedBookingOrder.paymentResult.id}
+                      <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#092330' }}>
+                        {selectedBookingOrder.user?.name || selectedBookingOrder.shippingAddress?.fullName || 'Customer'}
+                      </div>
+                      {(selectedBookingOrder.user?.email || selectedBookingOrder.shippingAddress?.email) && (
+                        <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '0.15rem' }}>
+                          {selectedBookingOrder.user?.email || selectedBookingOrder.shippingAddress?.email}
+                        </div>
+                      )}
+                      {(selectedBookingOrder.shippingAddress?.phone || selectedBookingOrder.user?.phone) && (
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginTop: '0.4rem' }}>
+                          <span style={{ fontSize: '0.8rem', color: '#092330', fontWeight: 500 }}>
+                            {selectedBookingOrder.shippingAddress?.phone || selectedBookingOrder.user?.phone}
                           </span>
-                        )}
-                      </p>
-                    </div>
-
-                    <div style={{ textAlign: isMobile ? 'left' : 'right' }}>
-                      <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#d4af37', fontWeight: 600 }}>
-                        Total Booking Value
-                      </div>
-                      <div style={{ fontSize: isMobile ? '1.45rem' : '1.75rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.15 }}>
-                        ₹{(selectedBookingOrder.totalPrice || 0).toLocaleString('en-IN')}
-                      </div>
-                      <div style={{ fontSize: '0.7rem', color: '#8cabb8', marginTop: '0.15rem' }}>
-                        {selectedBookingOrder.isPaid ? 'Payment Captured via Gateway' : 'Awaiting Payment Settlement'}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Main Grid: Drapes (with Images & Fullscreen) on Left, Details & Actions on Right */}
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: isMobile ? '1fr' : '1.2fr 0.8fr',
-                      gap: '1rem',
-                    }}
-                  >
-                    {/* Left Column: Ordered Drapes with Images and Fullscreen Action */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                      <div
-                        style={{
-                          background: '#ffffff',
-                          borderRadius: '12px',
-                          border: '1px solid #dce8ec',
-                          padding: '1rem',
-                          boxShadow: '0 2px 8px rgba(9, 35, 48, 0.03)',
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            marginBottom: '0.85rem',
-                            borderBottom: '1px solid #edf4f7',
-                            paddingBottom: '0.5rem',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                            <ShoppingBag size={16} style={{ color: '#d4af37' }} />
-                            <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#092330' }}>
-                              Drapes in this Booking ({selectedBookingOrder.orderItems?.length || 0})
-                            </h4>
-                          </div>
-                          <span style={{ fontSize: '0.72rem', color: '#688c99' }}>
-                            Click image to inspect in full screen
-                          </span>
-                        </div>
-
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                          {selectedBookingOrder.orderItems?.map((item: any, idx: number) => {
-                            const drapeImg = toImg(item.image) || defaultIvoryUrl;
-                            return (
-                              <div
-                                key={idx}
-                                style={{
-                                  background: '#fafcfc',
-                                  borderRadius: '10px',
-                                  border: '1px solid #e5eff2',
-                                  padding: '0.85rem',
-                                  display: 'flex',
-                                  flexDirection: isMobile ? 'column' : 'row',
-                                  gap: '1rem',
-                                  alignItems: isMobile ? 'flex-start' : 'center',
-                                }}
-                              >
-                                {/* Saree Drape Image with Fullscreen Action */}
-                                <div
-                                  style={{
-                                    position: 'relative',
-                                    width: isMobile ? '100%' : '140px',
-                                    height: isMobile ? '200px' : '175px',
-                                    flexShrink: 0,
-                                    borderRadius: '8px',
-                                    overflow: 'hidden',
-                                    border: '1.5px solid #d4af37',
-                                    background: '#041017',
-                                    cursor: 'pointer',
-                                  }}
-                                  onClick={() => setFullscreenBookingImage(drapeImg)}
-                                  title="Click to view full screen"
-                                >
-                                  <img
-                                    src={drapeImg}
-                                    alt={item.name}
-                                    loading="lazy"
-                                    decoding="async"
-                                    onError={(e) => {
-                                      (e.currentTarget as HTMLImageElement).src = defaultIvoryUrl;
-                                    }}
-                                    style={{
-                                      width: '100%',
-                                      height: '100%',
-                                      objectFit: 'cover',
-                                      display: 'block',
-                                    }}
-                                  />
-                                  {/* Full Screen Overlay Button */}
-                                  <div
-                                    style={{
-                                      position: 'absolute',
-                                      bottom: '8px',
-                                      right: '8px',
-                                      background: 'rgba(9, 35, 48, 0.88)',
-                                      backdropFilter: 'blur(4px)',
-                                      color: '#d4af37',
-                                      padding: '0.3rem 0.55rem',
-                                      borderRadius: '6px',
-                                      fontSize: '0.72rem',
-                                      fontWeight: 700,
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      gap: '0.3rem',
-                                      border: '1px solid rgba(212, 175, 55, 0.5)',
-                                      boxShadow: '0 2px 6px rgba(0,0,0,0.3)',
-                                    }}
-                                  >
-                                    <Maximize2 size={13} /> Full Screen
-                                  </div>
-                                </div>
-
-                                {/* Drape Description & Pricing */}
-                                <div style={{ flex: 1, minWidth: 0 }}>
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.2rem' }}>
-                                    <span style={{ fontSize: '0.68rem', color: '#d4af37', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                                      Silk Mark Drape
-                                    </span>
-                                  </div>
-                                  <h4
-                                    style={{
-                                      margin: '0 0 0.4rem',
-                                      fontSize: '1.05rem',
-                                      fontFamily: 'Cormorant Garamond, serif',
-                                      fontWeight: 700,
-                                      color: '#092330',
-                                      lineHeight: 1.25,
-                                    }}
-                                  >
-                                    {item.name}
-                                  </h4>
-
-                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', marginBottom: '0.65rem', fontSize: '0.8rem', color: '#527482' }}>
-                                    <div>
-                                      <span style={{ color: '#8c9ea7', fontSize: '0.72rem', display: 'block' }}>Unit Price</span>
-                                      <span style={{ fontWeight: 600, color: '#092330' }}>₹{(item.price || 0).toLocaleString('en-IN')}</span>
-                                    </div>
-                                    <div>
-                                      <span style={{ color: '#8c9ea7', fontSize: '0.72rem', display: 'block' }}>Quantity</span>
-                                      <span style={{ fontWeight: 700, color: '#092330' }}>× {item.qty}</span>
-                                    </div>
-                                    <div>
-                                      <span style={{ color: '#8c9ea7', fontSize: '0.72rem', display: 'block' }}>Subtotal</span>
-                                      <span style={{ fontWeight: 800, color: '#047857', fontSize: '0.9rem' }}>
-                                        ₹{((item.price || 0) * (item.qty || 1)).toLocaleString('en-IN')}
-                                      </span>
-                                    </div>
-                                  </div>
-
-                                  {/* Secondary Button to Open Full Screen */}
-                                  <button
-                                    type="button"
-                                    onClick={() => setFullscreenBookingImage(drapeImg)}
-                                    style={{
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: '0.35rem',
-                                      padding: '0.35rem 0.75rem',
-                                      borderRadius: '6px',
-                                      border: '1px solid #d4af37',
-                                      background: '#092330',
-                                      color: '#d4af37',
-                                      fontSize: '0.75rem',
-                                      fontWeight: 700,
-                                      cursor: 'pointer',
-                                      transition: 'all 0.15s ease',
-                                    }}
-                                  >
-                                    <Maximize2 size={13} /> View Image in Full Screen
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      {/* Financial Breakdown Card */}
-                      <div
-                        style={{
-                          background: '#ffffff',
-                          borderRadius: '12px',
-                          border: '1px solid #dce8ec',
-                          padding: '1rem',
-                          boxShadow: '0 2px 8px rgba(9, 35, 48, 0.03)',
-                        }}
-                      >
-                        <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.88rem', fontWeight: 700, color: '#092330' }}>
-                          Financial & Dispatch Summary
-                        </h4>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', fontSize: '0.82rem' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#527482' }}>
-                            <span>Drapes Subtotal:</span>
-                            <span style={{ fontWeight: 600, color: '#092330' }}>
-                              ₹{(selectedBookingOrder.totalPrice || 0).toLocaleString('en-IN')}
-                            </span>
-                          </div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#527482' }}>
-                            <span>Dispatch & Insurance:</span>
-                            <span style={{ fontWeight: 600, color: '#047857' }}>Free (Complimentary)</span>
-                          </div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#527482' }}>
-                            <span>Applicable Taxes:</span>
-                            <span style={{ fontWeight: 600, color: '#092330' }}>Inclusive in Pricing</span>
-                          </div>
-                          <div
-                            style={{
-                              borderTop: '1px dashed #dce8ec',
-                              paddingTop: '0.65rem',
-                              marginTop: '0.35rem',
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'baseline',
-                            }}
-                          >
-                            <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#092330' }}>Total Grand Amount:</span>
-                            <span style={{ fontWeight: 800, fontSize: '1.3rem', color: '#092330' }}>
-                              ₹{(selectedBookingOrder.totalPrice || 0).toLocaleString('en-IN')}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Right Column: Customer Info, Shipping & Action Controls */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                      {/* Customer & Shipping Card */}
-                      <div
-                        style={{
-                          background: '#ffffff',
-                          borderRadius: '12px',
-                          border: '1px solid #dce8ec',
-                          padding: '1rem',
-                          boxShadow: '0 2px 8px rgba(9, 35, 48, 0.03)',
-                        }}
-                      >
-                        <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.88rem', fontWeight: 700, color: '#092330', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <User size={15} style={{ color: '#d4af37' }} /> Customer & Shipping Info
-                        </h4>
-
-                        {/* Customer profile */}
-                        <div style={{ background: '#f8fafb', borderRadius: '8px', padding: '0.75rem', border: '1px solid #edf4f7', marginBottom: '0.75rem' }}>
-                          <div style={{ fontSize: '0.7rem', color: '#8c9ea7', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, marginBottom: '0.2rem' }}>
-                            Patron Name
-                          </div>
-                          <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#092330', marginBottom: '0.4rem' }}>
-                            {selectedBookingOrder.user?.name || selectedBookingOrder.shippingAddress?.fullName || 'Valued Patron'}
-                          </div>
-
-                          {(selectedBookingOrder.user?.email || selectedBookingOrder.shippingAddress?.email) && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', color: '#527482', marginBottom: '0.35rem' }}>
-                              <Mail size={13} style={{ color: '#8c9ea7', flexShrink: 0 }} />
-                              <a
-                                href={`mailto:${selectedBookingOrder.user?.email || selectedBookingOrder.shippingAddress?.email}`}
-                                style={{ color: '#0e7490', textDecoration: 'none', wordBreak: 'break-all' }}
-                              >
-                                {selectedBookingOrder.user?.email || selectedBookingOrder.shippingAddress?.email}
-                              </a>
-                            </div>
-                          )}
-
-                          {(selectedBookingOrder.shippingAddress?.phone || selectedBookingOrder.user?.phone) && (
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.45rem', marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e5eff2' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.8rem', fontWeight: 600, color: '#092330' }}>
-                                <Phone size={13} style={{ color: '#8c9ea7' }} />
-                                {selectedBookingOrder.shippingAddress?.phone || selectedBookingOrder.user?.phone}
-                              </div>
-                              <div style={{ display: 'flex', gap: '0.35rem' }}>
-                                <a
-                                  href={`https://wa.me/${(selectedBookingOrder.shippingAddress?.phone || selectedBookingOrder.user?.phone || '').replace(/[^0-9]/g, '')}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  style={{
-                                    fontSize: '0.7rem',
-                                    padding: '0.2rem 0.55rem',
-                                    borderRadius: '5px',
-                                    background: 'rgba(34, 197, 94, 0.12)',
-                                    color: '#15803d',
-                                    fontWeight: 700,
-                                    textDecoration: 'none',
-                                    border: '1px solid rgba(34, 197, 94, 0.3)',
-                                  }}
-                                >
-                                  WhatsApp
-                                </a>
-                                <a
-                                  href={`tel:${selectedBookingOrder.shippingAddress?.phone || selectedBookingOrder.user?.phone}`}
-                                  style={{
-                                    fontSize: '0.7rem',
-                                    padding: '0.2rem 0.55rem',
-                                    borderRadius: '5px',
-                                    background: 'rgba(9, 35, 48, 0.08)',
-                                    color: '#092330',
-                                    fontWeight: 700,
-                                    textDecoration: 'none',
-                                    border: '1px solid #dce8ec',
-                                  }}
-                                >
-                                  Call
-                                </a>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Delivery address */}
-                        {selectedBookingOrder.shippingAddress && (
-                          <div style={{ background: '#f8fafb', borderRadius: '8px', padding: '0.75rem', border: '1px solid #edf4f7' }}>
-                            <div style={{ fontSize: '0.7rem', color: '#8c9ea7', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, marginBottom: '0.3rem' }}>
-                              Delivery Destination
-                            </div>
-                            <div style={{ fontSize: '0.82rem', color: '#1a333f', lineHeight: 1.45 }}>
-                              <div style={{ fontWeight: 600, color: '#092330' }}>
-                                {selectedBookingOrder.shippingAddress.fullName || selectedBookingOrder.user?.name}
-                              </div>
-                              <div>{selectedBookingOrder.shippingAddress.street}</div>
-                              <div>
-                                {selectedBookingOrder.shippingAddress.city}, {selectedBookingOrder.shippingAddress.state} -{' '}
-                                <span style={{ fontWeight: 600 }}>{selectedBookingOrder.shippingAddress.postalCode}</span>
-                              </div>
-                              {selectedBookingOrder.shippingAddress.country && (
-                                <div style={{ color: '#688c99', fontSize: '0.75rem', marginTop: '0.15rem' }}>
-                                  {selectedBookingOrder.shippingAddress.country}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Customer Payment Verification & Screenshot Proof Card */}
-                        <div
-                          style={{
-                            background: '#f8fafb',
-                            borderRadius: '8px',
-                            padding: '0.85rem',
-                            border: (selectedBookingOrder.paymentProofUrl || selectedBookingOrder.paymentResult?.screenshotUrl)
-                              ? '1.5px solid #10b981'
-                              : '1px solid #edf4f7',
-                            marginTop: '0.75rem',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.45rem' }}>
-                            <span style={{ fontSize: '0.7rem', color: '#8c9ea7', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              <Camera size={13} color="#d4af37" />
-                              Payment Verification & Screenshot
-                            </span>
-                            {(selectedBookingOrder.paymentProofUrl || selectedBookingOrder.paymentResult?.screenshotUrl) ? (
-                              <span style={{ fontSize: '0.62rem', background: '#ecfdf5', color: '#047857', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', border: '1px solid #a7f3d0' }}>
-                                📸 Proof Attached
-                              </span>
-                            ) : (
-                              <span style={{ fontSize: '0.62rem', background: '#f1f5f9', color: '#64748b', fontWeight: 600, padding: '2px 6px', borderRadius: '4px' }}>
-                                Direct UPI Confirm
-                              </span>
-                            )}
-                          </div>
-
-                          <div style={{ fontSize: '0.78rem', color: '#334155', display: 'flex', flexDirection: 'column', gap: '0.3rem', marginBottom: '0.65rem' }}>
-                            <div>
-                              <span style={{ color: '#64748b', fontSize: '0.7rem' }}>Payment Gateway: </span>
-                              <strong style={{ color: '#092330' }}>{selectedBookingOrder.paymentMethod || 'UPI / QR Code'}</strong>
-                            </div>
-                            {selectedBookingOrder.paymentResult?.id && (
-                              <div>
-                                <span style={{ color: '#64748b', fontSize: '0.7rem' }}>Transaction / Ref: </span>
-                                <code style={{ color: '#092330', fontWeight: 700, background: '#f1f5f9', padding: '1px 5px', borderRadius: '4px' }}>
-                                  {selectedBookingOrder.paymentResult.id}
-                                </code>
-                              </div>
-                            )}
-                            {selectedBookingOrder.paymentResult?.utrNumber && (
-                              <div>
-                                <span style={{ color: '#64748b', fontSize: '0.7rem' }}>Patron UTR No: </span>
-                                <code style={{ color: '#047857', fontWeight: 700, background: '#ecfdf5', padding: '1px 5px', borderRadius: '4px' }}>
-                                  {selectedBookingOrder.paymentResult.utrNumber}
-                                </code>
-                              </div>
-                            )}
-                            {selectedBookingOrder.paidAt && (
-                              <div>
-                                <span style={{ color: '#64748b', fontSize: '0.7rem' }}>Paid Timestamp: </span>
-                                <strong style={{ color: '#092330' }}>
-                                  {new Date(selectedBookingOrder.paidAt).toLocaleString('en-IN', {
-                                    day: 'numeric',
-                                    month: 'short',
-                                    year: 'numeric',
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                    second: '2-digit',
-                                  })}
-                                </strong>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Customer Uploaded Screenshot Display */}
-                          {(selectedBookingOrder.paymentProofUrl || selectedBookingOrder.paymentResult?.screenshotUrl) ? (
-                            <div>
-                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#092330' }}>
-                                  Patron's Uploaded Screenshot:
-                                </span>
-                                <span style={{ fontSize: '0.65rem', color: '#0e7490' }}>Click image to inspect fullscreen</span>
-                              </div>
-                              <div
-                                onClick={() => setFullscreenBookingImage(selectedBookingOrder.paymentProofUrl || selectedBookingOrder.paymentResult?.screenshotUrl)}
-                                style={{
-                                  position: 'relative',
-                                  width: '100%',
-                                  maxHeight: '220px',
-                                  borderRadius: '8px',
-                                  overflow: 'hidden',
-                                  border: '1.5px solid #d4af37',
-                                  background: '#041017',
-                                  cursor: 'pointer',
-                                  textAlign: 'center',
-                                }}
-                                title="Click to view full screen"
-                              >
-                                <img
-                                  src={selectedBookingOrder.paymentProofUrl || selectedBookingOrder.paymentResult?.screenshotUrl}
-                                  alt="Customer Payment Screenshot"
-                                  loading="lazy"
-                                  decoding="async"
-                                  style={{ maxHeight: '220px', width: '100%', objectFit: 'contain', display: 'block', margin: '0 auto' }}
-                                />
-                                <div
-                                  style={{
-                                    position: 'absolute',
-                                    bottom: '6px',
-                                    right: '6px',
-                                    background: 'rgba(9, 35, 48, 0.9)',
-                                    color: '#d4af37',
-                                    fontSize: '0.7rem',
-                                    fontWeight: 700,
-                                    padding: '2px 8px',
-                                    borderRadius: '5px',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '3px',
-                                    border: '1px solid rgba(212, 175, 55, 0.4)',
-                                  }}
-                                >
-                                  <Maximize2 size={12} /> Inspect Screenshot
-                                </div>
-                              </div>
-                            </div>
-                          ) : (
-                            <div style={{ fontSize: '0.72rem', color: '#64748b', fontStyle: 'italic', background: '#ffffff', padding: '0.45rem', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
-                              No screenshot was uploaded. Patron confirmed payment directly via UPI gateway.
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Live Fulfillment Actions Card */}
-                      <div
-                        style={{
-                          background: '#ffffff',
-                          borderRadius: '12px',
-                          border: '1px solid #dce8ec',
-                          borderTop: '3px solid #d4af37',
-                          padding: '1rem',
-                          boxShadow: '0 2px 8px rgba(9, 35, 48, 0.03)',
-                        }}
-                      >
-                        <h4 style={{ margin: '0 0 0.75rem', fontSize: '0.88rem', fontWeight: 700, color: '#092330' }}>
-                          Fulfillment & Order Actions
-                        </h4>
-
-                        {/* Instant 1-Click Accept Order Action */}
-                        {selectedBookingOrder.status === 'Placed' && (
-                          <div
-                            style={{
-                              background: '#ecfdf5',
-                              border: '1.5px solid #10b981',
-                              borderRadius: '10px',
-                              padding: '0.85rem',
-                              marginBottom: '0.95rem',
-                              boxShadow: '0 4px 12px rgba(16, 185, 129, 0.15)',
-                            }}
-                          >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem' }}>
-                              <CheckCircle2 size={16} color="#10b981" />
-                              <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#065f46' }}>
-                                New Order Awaiting Studio Acceptance
-                              </span>
-                            </div>
-                            <p style={{ margin: '0 0 0.65rem', fontSize: '0.75rem', color: '#047857', lineHeight: 1.4 }}>
-                              Paid via UPI at {new Date(selectedBookingOrder.paidAt || selectedBookingOrder.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} on {new Date(selectedBookingOrder.paidAt || selectedBookingOrder.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}. Click below to accept the order and notify the customer.
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => handleUpdateOrderStatus(selectedBookingOrder._id, 'Accepted')}
+                          <div style={{ display: 'flex', gap: '0.35rem' }}>
+                            <a
+                              href={`https://wa.me/${(selectedBookingOrder.shippingAddress?.phone || selectedBookingOrder.user?.phone || '').replace(/[^0-9]/g, '')}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
                               style={{
-                                width: '100%',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '0.45rem',
-                                padding: '0.65rem 1rem',
-                                borderRadius: '8px',
-                                border: 'none',
-                                background: '#10b981',
-                                color: '#ffffff',
-                                fontSize: '0.88rem',
-                                fontWeight: 800,
-                                cursor: 'pointer',
-                                boxShadow: '0 2px 8px rgba(16, 185, 129, 0.35)',
-                                transition: 'all 0.15s ease',
+                                fontSize: '0.72rem',
+                                padding: '0.2rem 0.55rem',
+                                borderRadius: '6px',
+                                background: '#ecfdf5',
+                                color: '#047857',
+                                fontWeight: 600,
+                                textDecoration: 'none',
                               }}
                             >
-                              <CheckCircle2 size={16} /> Accept Order
-                            </button>
+                              WhatsApp
+                            </a>
+                            <a
+                              href={`tel:${selectedBookingOrder.shippingAddress?.phone || selectedBookingOrder.user?.phone}`}
+                              style={{
+                                fontSize: '0.72rem',
+                                padding: '0.2rem 0.55rem',
+                                borderRadius: '6px',
+                                background: '#f1f5f9',
+                                color: '#092330',
+                                fontWeight: 600,
+                                textDecoration: 'none',
+                              }}
+                            >
+                              Call
+                            </a>
                           </div>
-                        )}
-
-                        {/* Order Fulfillment Status Dropdown */}
-                        <div style={{ marginBottom: '1rem' }}>
-                          <label style={{ display: 'block', fontSize: '0.76rem', color: '#527482', fontWeight: 600, marginBottom: '0.4rem' }}>
-                            Update Live Fulfillment Status:
-                          </label>
-                          <select
-                            value={selectedBookingOrder.status}
-                            onChange={(e) => handleUpdateOrderStatus(selectedBookingOrder._id, e.target.value)}
-                            style={{
-                              width: '100%',
-                              padding: '0.65rem 0.85rem',
-                              borderRadius: '8px',
-                              border: '1.5px solid #d4af37',
-                              background: '#ffffff',
-                              fontSize: '0.88rem',
-                              fontWeight: 700,
-                              color: '#092330',
-                              cursor: 'pointer',
-                              outline: 'none',
-                              boxShadow: '0 1px 4px rgba(212, 175, 55, 0.15)',
-                            }}
-                          >
-                            <option value="Placed">Placed (Awaiting Acceptance)</option>
-                            <option value="Accepted">Accepted by Atelier</option>
-                            <option value="Confirmed">Confirmed</option>
-                            <option value="Processing">Processing / In Weaving</option>
-                            <option value="Shipped">Shipped / In Transit</option>
-                            <option value="Delivered">Delivered to Patron</option>
-                            <option value="Cancelled">Cancelled</option>
-                          </select>
                         </div>
+                      )}
+                    </div>
 
-                        <div style={{ paddingTop: '0.75rem', borderTop: '1px solid #edf4f7' }}>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedBookingOrder(null)}
-                            style={{
-                              width: '100%',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '0.4rem',
-                              padding: '0.6rem 0.85rem',
-                              borderRadius: '8px',
-                              border: '1px solid #dce8ec',
-                              background: '#f8fafb',
-                              color: '#527482',
-                              fontSize: '0.82rem',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              transition: 'all 0.15s ease',
-                            }}
-                          >
-                            <ArrowLeft size={14} /> Back to Bookings List
-                          </button>
+                    {/* Delivery Address */}
+                    {selectedBookingOrder.shippingAddress && (
+                      <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
+                        <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.3rem' }}>
+                          Delivery Address
+                        </div>
+                        <div style={{ fontSize: '0.8rem', color: '#334155', lineHeight: 1.45 }}>
+                          <div>{selectedBookingOrder.shippingAddress.street}</div>
+                          <div>
+                            {selectedBookingOrder.shippingAddress.city}, {selectedBookingOrder.shippingAddress.state} - {selectedBookingOrder.shippingAddress.postalCode}
+                          </div>
                         </div>
                       </div>
+                    )}
+
+                    {/* Payment */}
+                    <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
+                      <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '0.3rem' }}>
+                        Payment
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: '#334155', display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+                        <span>Method: <strong>{selectedBookingOrder.paymentMethod || 'UPI'}</strong></span>
+                        {selectedBookingOrder.paymentResult?.id && (
+                          <span>Txn: <code style={{ fontFamily: 'monospace' }}>{selectedBookingOrder.paymentResult.id}</code></span>
+                        )}
+                        {selectedBookingOrder.paymentResult?.utrNumber && (
+                          <span>UTR: <code style={{ fontFamily: 'monospace' }}>{selectedBookingOrder.paymentResult.utrNumber}</code></span>
+                        )}
+                      </div>
+
+                      {(selectedBookingOrder.paymentProofUrl || selectedBookingOrder.paymentResult?.screenshotUrl) && (
+                        <button
+                          type="button"
+                          onClick={() => setFullscreenBookingImage(selectedBookingOrder.paymentProofUrl || selectedBookingOrder.paymentResult?.screenshotUrl)}
+                          style={{
+                            marginTop: '0.55rem',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.35rem',
+                            padding: '0.35rem 0.7rem',
+                            borderRadius: '6px',
+                            border: '1px solid #cbd5e1',
+                            background: '#f8fafc',
+                            color: '#092330',
+                            fontSize: '0.75rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Maximize2 size={12} /> View Payment Proof
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
               ) : (
                 <>
-                  {/* MOBILE ONLY: Professional Bookings Overview Header & Metric Strip */}
+                  {/* MOBILE ONLY: Bookings Header */}
                   {isMobile && (
-                    <div style={{ marginBottom: '1rem' }}>
-                      {/* Title & Subtitle */}
-                      <div style={{ marginBottom: '0.75rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.2rem' }}>
-                          <span
-                            style={{
-                              fontSize: '0.68rem',
-                              fontWeight: 700,
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.08em',
-                              color: '#d4af37',
-                            }}
-                          >
-                            Live Order Operations
-                          </span>
-                          <span
-                            style={{
-                              fontSize: '0.66rem',
-                              background: 'rgba(16, 185, 129, 0.12)',
-                              color: '#047857',
-                              padding: '0.1rem 0.45rem',
-                              borderRadius: '999px',
-                              fontWeight: 600,
-                              border: '1px solid rgba(16, 185, 129, 0.3)',
-                            }}
-                          >
-                            ● Real-time
-                          </span>
-                        </div>
+                    <div style={{ marginBottom: '0.85rem' }}>
+                      <div style={{ marginBottom: '0.7rem' }}>
                         <h2
                           style={{
                             margin: 0,
-                            fontSize: '1.25rem',
-                            fontFamily: 'Cormorant Garamond, serif',
+                            fontSize: '1.2rem',
                             fontWeight: 700,
                             color: '#092330',
                           }}
                         >
-                          Bookings & Orders Hub
+                          Bookings
                         </h2>
-                        <p style={{ margin: '0.2rem 0 0', fontSize: '0.76rem', color: '#688c99' }}>
-                          Manage customer drape bookings, track fulfillment, and inspect details.
+                        <p style={{ margin: '0.15rem 0 0', fontSize: '0.75rem', color: '#64748b' }}>
+                          Manage customer orders and track delivery.
                         </p>
                       </div>
 
@@ -4578,28 +3812,25 @@ export default function AdminPage() {
                           display: 'grid',
                           gridTemplateColumns: 'repeat(4, 1fr)',
                           gap: '0.45rem',
-                          marginBottom: '0.85rem',
+                          marginBottom: '0.75rem',
                         }}
                       >
                         {[
-                          { label: 'Total', count: orders.length, color: '#092330', bg: 'rgba(9, 35, 48, 0.08)' },
+                          { label: 'Total', count: orders.length, color: '#092330' },
                           {
                             label: 'Pending',
                             count: orders.filter((o) => o.status === 'Placed' || o.status === 'Processing').length,
-                            color: '#997510',
-                            bg: 'rgba(212, 175, 55, 0.15)',
+                            color: '#92400e',
                           },
                           {
                             label: 'Shipped',
                             count: orders.filter((o) => o.status === 'Shipped').length,
-                            color: '#0e7490',
-                            bg: 'rgba(14, 116, 144, 0.12)',
+                            color: '#0369a1',
                           },
                           {
                             label: 'Delivered',
                             count: orders.filter((o) => o.status === 'Delivered').length,
                             color: '#047857',
-                            bg: 'rgba(16, 185, 129, 0.12)',
                           },
                         ].map((kpi, idx) => (
                           <div
@@ -4607,16 +3838,15 @@ export default function AdminPage() {
                             style={{
                               background: '#ffffff',
                               borderRadius: '8px',
-                              padding: '0.45rem 0.35rem',
+                              padding: '0.5rem 0.35rem',
                               textAlign: 'center',
-                              border: '1px solid #dce8ec',
-                              borderTop: `2px solid ${kpi.color}`,
+                              border: '1px solid #e2e8f0',
                             }}
                           >
-                            <div style={{ fontSize: '0.98rem', fontWeight: 800, color: kpi.color, lineHeight: 1.1 }}>
+                            <div style={{ fontSize: '1rem', fontWeight: 700, color: kpi.color, lineHeight: 1.15 }}>
                               {kpi.count}
                             </div>
-                            <div style={{ fontSize: '0.62rem', color: '#688c99', fontWeight: 600, marginTop: '0.15rem' }}>
+                            <div style={{ fontSize: '0.64rem', color: '#64748b', fontWeight: 600, marginTop: '0.15rem' }}>
                               {kpi.label}
                             </div>
                           </div>
@@ -4624,30 +3854,32 @@ export default function AdminPage() {
                       </div>
 
                       {/* Search Bar for Mobile */}
-                      <div style={{ position: 'relative', width: '100%', marginBottom: '0.75rem' }}>
+                      <div style={{ position: 'relative', width: '100%', marginBottom: '0.65rem' }}>
                         <Search
                           size={14}
                           style={{
                             position: 'absolute',
-                            left: '10px',
+                            left: '11px',
                             top: '50%',
                             transform: 'translateY(-50%)',
-                            color: '#688c99',
+                            color: '#64748b',
                           }}
                         />
                         <input
                           type="text"
-                          placeholder="Search by Order #, Customer, or Phone..."
+                          placeholder="Search order #, name, or phone..."
                           value={bookingSearch}
                           onChange={(e) => setBookingSearch(e.target.value)}
                           style={{
                             width: '100%',
-                            padding: '0.45rem 0.65rem 0.45rem 1.85rem',
-                            borderRadius: '6px',
-                            border: '1px solid #dce8ec',
+                            boxSizing: 'border-box',
+                            padding: '0.5rem 0.75rem 0.5rem 2rem',
+                            borderRadius: '8px',
+                            border: '1px solid #e2e8f0',
                             background: '#ffffff',
-                            fontSize: '0.78rem',
+                            fontSize: '0.8rem',
                             color: '#092330',
+                            outline: 'none',
                           }}
                         />
                       </div>
@@ -4662,7 +3894,7 @@ export default function AdminPage() {
                       overflowX: 'auto',
                       whiteSpace: 'nowrap',
                       paddingBottom: '0.45rem',
-                      marginBottom: isMobile ? '0.85rem' : '1rem',
+                      marginBottom: isMobile ? '0.75rem' : '1rem',
                     }}
                   >
                     {['All', 'Placed', 'Accepted', 'Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'].map((status) => {
@@ -4676,17 +3908,16 @@ export default function AdminPage() {
                           key={status}
                           onClick={() => setBookingFilter(status)}
                           style={{
-                            padding: isMobile ? '0.35rem 0.75rem' : '0.45rem 1rem',
+                            padding: isMobile ? '0.35rem 0.75rem' : '0.42rem 0.9rem',
                             borderRadius: '999px',
                             border: '1px solid',
-                            borderColor: isActive ? '#d4af37' : '#d5e3e8',
+                            borderColor: isActive ? '#092330' : '#e2e8f0',
                             background: isActive ? '#092330' : '#ffffff',
-                            color: isActive ? '#d4af37' : '#527482',
+                            color: isActive ? '#ffffff' : '#475569',
                             fontWeight: 600,
                             fontSize: isMobile ? '0.74rem' : '0.8rem',
                             cursor: 'pointer',
                             whiteSpace: 'nowrap',
-                            boxShadow: isActive ? '0 2px 8px rgba(9, 35, 48, 0.2)' : 'none',
                             transition: 'all 0.15s ease',
                             flexShrink: 0,
                           }}
@@ -4803,14 +4034,14 @@ export default function AdminPage() {
 
                             {/* Center Info */}
                             <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.15rem' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginBottom: '0.2rem', flexWrap: 'wrap' }}>
                                 <span
                                   style={{
                                     fontFamily: 'monospace',
-                                    fontWeight: 800,
-                                    fontSize: '0.8rem',
+                                    fontWeight: 700,
+                                    fontSize: '0.78rem',
                                     color: '#092330',
-                                    background: 'rgba(212, 175, 55, 0.15)',
+                                    background: '#f1f5f9',
                                     padding: '0.1rem 0.4rem',
                                     borderRadius: '4px',
                                   }}
@@ -4818,24 +4049,24 @@ export default function AdminPage() {
                                   #{order._id?.slice(-6).toUpperCase()}
                                 </span>
                                 {order.isPaid ? (
-                                  <span style={{ fontSize: '0.62rem', color: '#047857', fontWeight: 700, background: 'rgba(16, 185, 129, 0.1)', padding: '0.08rem 0.4rem', borderRadius: '999px' }}>
-                                    ● Paid
+                                  <span style={{ fontSize: '0.64rem', color: '#047857', fontWeight: 600, background: '#ecfdf5', padding: '0.08rem 0.4rem', borderRadius: '999px' }}>
+                                    Paid
                                   </span>
                                 ) : (
-                                  <span style={{ fontSize: '0.62rem', color: '#b91c1c', fontWeight: 700, background: 'rgba(239, 68, 68, 0.1)', padding: '0.08rem 0.4rem', borderRadius: '999px' }}>
-                                    ● Pending
+                                  <span style={{ fontSize: '0.64rem', color: '#b91c1c', fontWeight: 600, background: '#fef2f2', padding: '0.08rem 0.4rem', borderRadius: '999px' }}>
+                                    Unpaid
                                   </span>
                                 )}
                                 {(order.paymentProofUrl || order.paymentResult?.screenshotUrl) && (
-                                  <span style={{ fontSize: '0.6rem', color: '#047857', fontWeight: 700, background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '0.08rem 0.35rem', borderRadius: '4px' }}>
-                                    📸 Proof
+                                  <span style={{ fontSize: '0.62rem', color: '#0369a1', fontWeight: 600, background: '#f0f9ff', border: '1px solid #bae6fd', padding: '0.06rem 0.35rem', borderRadius: '4px' }}>
+                                    Proof
                                   </span>
                                 )}
                               </div>
 
                               <div
                                 style={{
-                                  fontWeight: 700,
+                                  fontWeight: 600,
                                   fontSize: '0.86rem',
                                   color: '#092330',
                                   whiteSpace: 'nowrap',
@@ -4849,7 +4080,7 @@ export default function AdminPage() {
                               <div
                                 style={{
                                   fontSize: '0.74rem',
-                                  color: '#527482',
+                                  color: '#64748b',
                                   whiteSpace: 'nowrap',
                                   overflow: 'hidden',
                                   textOverflow: 'ellipsis',
@@ -4859,9 +4090,9 @@ export default function AdminPage() {
                                 {itemsSummary}
                               </div>
 
-                              <div style={{ fontSize: '0.68rem', color: '#8c9ea7', marginTop: '0.15rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <Clock size={11} color="#d4af37" />
-                                Paid on {new Date(order.paidAt || order.createdAt).toLocaleDateString('en-IN', {
+                              <div style={{ fontSize: '0.68rem', color: '#94a3b8', marginTop: '0.15rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <Clock size={11} color="#64748b" />
+                                {new Date(order.paidAt || order.createdAt).toLocaleDateString('en-IN', {
                                   day: 'numeric',
                                   month: 'short',
                                   hour: '2-digit',
@@ -4874,20 +4105,19 @@ export default function AdminPage() {
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'center', flexShrink: 0, gap: '0.25rem' }}>
                               <span
                                 style={{
-                                  padding: '0.18rem 0.5rem',
+                                  padding: '0.16rem 0.5rem',
                                   borderRadius: '999px',
-                                  fontSize: '0.68rem',
-                                  fontWeight: 700,
+                                  fontSize: '0.66rem',
+                                  fontWeight: 600,
                                   background: statusBg,
                                   color: statusColor,
-                                  border: `1px solid ${statusColor}33`,
                                   textTransform: 'capitalize',
                                 }}
                               >
-                                ● {order.status === 'Placed' ? 'Placed' : order.status}
+                                {order.status === 'Placed' ? 'Placed' : order.status}
                               </span>
 
-                              <span style={{ fontWeight: 800, fontSize: '0.92rem', color: '#092330' }}>
+                              <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#092330' }}>
                                 ₹{(order.totalPrice || 0).toLocaleString('en-IN')}
                               </span>
 
@@ -4900,15 +4130,14 @@ export default function AdminPage() {
                                       handleUpdateOrderStatus(order._id, 'Accepted');
                                     }}
                                     style={{
-                                      padding: '0.2rem 0.55rem',
-                                      borderRadius: '5px',
-                                      background: '#10b981',
+                                      padding: '0.22rem 0.55rem',
+                                      borderRadius: '6px',
+                                      background: '#092330',
                                       color: '#ffffff',
                                       fontSize: '0.68rem',
-                                      fontWeight: 700,
+                                      fontWeight: 600,
                                       border: 'none',
                                       cursor: 'pointer',
-                                      boxShadow: '0 2px 6px rgba(16, 185, 129, 0.3)',
                                       display: 'inline-flex',
                                       alignItems: 'center',
                                       gap: '3px',
@@ -4917,8 +4146,8 @@ export default function AdminPage() {
                                     <CheckCircle2 size={11} /> Accept
                                   </button>
                                 )}
-                                <span style={{ fontSize: '0.7rem', color: '#d4af37', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '2px' }}>
-                                  Details <ChevronRight size={13} />
+                                <span style={{ fontSize: '0.7rem', color: '#475569', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '1px' }}>
+                                  View <ChevronRight size={13} />
                                 </span>
                               </div>
                             </div>
@@ -4928,7 +4157,7 @@ export default function AdminPage() {
                     </div>
                   ) : (
                     /* ======================================================== */
-                    /* DESKTOP VIEW: Clean Decreased Cards Layout               */
+                    /* DESKTOP VIEW: Clean Booking Cards                        */
                     /* ======================================================== */
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                       {filteredOrders.map((order) => {
@@ -4970,35 +4199,31 @@ export default function AdminPage() {
                               background: '#ffffff',
                               borderRadius: '10px',
                               padding: '1rem 1.25rem',
-                              border: '1px solid #dce8ec',
-                              borderLeft: '4px solid #d4af37',
-                              boxShadow: '0 2px 6px rgba(9, 35, 48, 0.03)',
+                              border: '1px solid #e2e8f0',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'space-between',
                               gap: '1rem',
                               cursor: 'pointer',
-                              transition: 'all 0.15s ease',
+                              transition: 'border-color 0.15s ease',
                             }}
                             onMouseEnter={(e) => {
-                              e.currentTarget.style.borderColor = '#d4af37';
-                              e.currentTarget.style.boxShadow = '0 4px 12px rgba(9, 35, 48, 0.08)';
+                              e.currentTarget.style.borderColor = '#092330';
                             }}
                             onMouseLeave={(e) => {
-                              e.currentTarget.style.borderColor = '#dce8ec';
-                              e.currentTarget.style.boxShadow = '0 2px 6px rgba(9, 35, 48, 0.03)';
+                              e.currentTarget.style.borderColor = '#e2e8f0';
                             }}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', minWidth: 0, flex: 1 }}>
                               <div
                                 style={{
                                   width: '52px',
-                                  height: '66px',
+                                  height: '64px',
                                   borderRadius: '6px',
                                   overflow: 'hidden',
-                                  border: '1px solid #dce8ec',
+                                  border: '1px solid #e2e8f0',
                                   flexShrink: 0,
-                                  background: '#041017',
+                                  background: '#f8fafc',
                                 }}
                               >
                                 <img
@@ -5015,26 +4240,25 @@ export default function AdminPage() {
 
                               <div style={{ minWidth: 0, flex: 1 }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.2rem', flexWrap: 'wrap' }}>
-                                  <span style={{ fontWeight: 800, fontSize: '0.95rem', color: '#092330' }}>
+                                  <span style={{ fontWeight: 700, fontSize: '0.94rem', color: '#092330' }}>
                                     Order #{order._id?.slice(-6).toUpperCase()}
                                   </span>
                                   {order.isPaid ? (
-                                    <span style={{ fontSize: '0.72rem', color: '#047857', fontWeight: 600, background: 'rgba(16, 185, 129, 0.1)', padding: '0.1rem 0.45rem', borderRadius: '4px' }}>
-                                      ● Paid via UPI
+                                    <span style={{ fontSize: '0.72rem', color: '#047857', fontWeight: 600, background: '#ecfdf5', padding: '0.1rem 0.45rem', borderRadius: '4px' }}>
+                                      Paid via UPI
                                     </span>
                                   ) : (
-                                    <span style={{ fontSize: '0.72rem', color: '#b91c1c', fontWeight: 600, background: 'rgba(239, 68, 68, 0.1)', padding: '0.1rem 0.45rem', borderRadius: '4px' }}>
-                                      ● Payment Pending
+                                    <span style={{ fontSize: '0.72rem', color: '#b91c1c', fontWeight: 600, background: '#fef2f2', padding: '0.1rem 0.45rem', borderRadius: '4px' }}>
+                                      Payment Pending
                                     </span>
                                   )}
                                   {(order.paymentProofUrl || order.paymentResult?.screenshotUrl) && (
-                                    <span style={{ fontSize: '0.7rem', color: '#047857', fontWeight: 700, background: '#ecfdf5', border: '1px solid #a7f3d0', padding: '0.1rem 0.5rem', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                      📸 Proof Attached
+                                    <span style={{ fontSize: '0.7rem', color: '#0369a1', fontWeight: 600, background: '#f0f9ff', border: '1px solid #bae6fd', padding: '0.1rem 0.5rem', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                      Proof Attached
                                     </span>
                                   )}
-                                  <span style={{ fontSize: '0.75rem', color: '#688c99', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                    <Clock size={12} color="#d4af37" />
-                                    Paid on{' '}
+                                  <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                    <Clock size={12} color="#64748b" />
                                     {new Date(order.paidAt || order.createdAt).toLocaleDateString('en-IN', {
                                       day: 'numeric',
                                       month: 'short',
@@ -5048,18 +4272,18 @@ export default function AdminPage() {
                                 <div style={{ fontSize: '0.86rem', fontWeight: 600, color: '#092330', marginBottom: '0.15rem' }}>
                                   {customerName}
                                   {order.user?.email && (
-                                    <span style={{ fontWeight: 400, color: '#688c99', marginLeft: '0.5rem', fontSize: '0.78rem' }}>
+                                    <span style={{ fontWeight: 400, color: '#64748b', marginLeft: '0.5rem', fontSize: '0.78rem' }}>
                                       ({order.user.email})
                                     </span>
                                   )}
                                   {(order.customerPhone || order.shippingAddress?.phone) && (
-                                    <span style={{ fontWeight: 400, color: '#688c99', marginLeft: '0.5rem', fontSize: '0.78rem' }}>
-                                      · 📞 {order.customerPhone || order.shippingAddress?.phone}
+                                    <span style={{ fontWeight: 400, color: '#64748b', marginLeft: '0.5rem', fontSize: '0.78rem' }}>
+                                      · {order.customerPhone || order.shippingAddress?.phone}
                                     </span>
                                   )}
                                 </div>
 
-                                <div style={{ fontSize: '0.8rem', color: '#527482', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                <div style={{ fontSize: '0.8rem', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                   {itemsCount} drape{itemsCount === 1 ? '' : 's'}: {order.orderItems?.map((it: any) => it.name).join(', ')}
                                 </div>
                               </div>
@@ -5070,19 +4294,18 @@ export default function AdminPage() {
                                 <span
                                   style={{
                                     display: 'inline-block',
-                                    padding: '0.22rem 0.65rem',
+                                    padding: '0.2rem 0.65rem',
                                     borderRadius: '999px',
                                     fontSize: '0.72rem',
-                                    fontWeight: 700,
+                                    fontWeight: 600,
                                     background: statusBg,
                                     color: statusColor,
-                                    border: `1px solid ${statusColor}33`,
                                     marginBottom: '0.25rem',
                                   }}
                                 >
-                                  ● {order.status === 'Placed' ? 'Placed (Awaiting Acceptance)' : order.status}
+                                  {order.status === 'Placed' ? 'Placed' : order.status}
                                 </span>
-                                <div style={{ fontWeight: 800, fontSize: '1.1rem', color: '#092330' }}>
+                                <div style={{ fontWeight: 700, fontSize: '1.05rem', color: '#092330' }}>
                                   ₹{(order.totalPrice || 0).toLocaleString('en-IN')}
                                 </div>
                               </div>
@@ -5098,20 +4321,19 @@ export default function AdminPage() {
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: '0.35rem',
-                                    padding: '0.5rem 0.95rem',
+                                    padding: '0.48rem 0.9rem',
                                     borderRadius: '8px',
                                     border: 'none',
-                                    background: '#10b981',
+                                    background: '#092330',
                                     color: '#ffffff',
-                                    fontSize: '0.82rem',
-                                    fontWeight: 700,
+                                    fontSize: '0.8rem',
+                                    fontWeight: 600,
                                     cursor: 'pointer',
-                                    boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)',
                                     transition: 'all 0.15s ease',
                                   }}
                                   title="Accept this order and notify patron"
                                 >
-                                  <CheckCircle2 size={15} /> Accept Order
+                                  <CheckCircle2 size={14} /> Accept Order
                                 </button>
                               )}
 
@@ -6016,7 +5238,7 @@ export default function AdminPage() {
                             gap: '0.4rem',
                           }}
                         >
-                          <IndianRupee size={16} style={{ color: '#d4af37' }} /> Pricing & Live Stock
+                          <IndianRupee size={16} style={{ color: '#d4af37' }} /> Pricing & Stock
                         </h3>
 
                         <div
@@ -6217,7 +5439,7 @@ export default function AdminPage() {
                                   }}
                                 ></span>
                                 {(productFormData.countInStock || 0) > 0
-                                  ? 'In Stock (Live)'
+                                  ? 'In Stock'
                                   : 'Out of Stock'}
                               </span>
                             </div>
@@ -7172,7 +6394,7 @@ export default function AdminPage() {
                                   className="animate-spin"
                                   style={{ color: '#d4af37' }}
                                 />{' '}
-                                Uploading Cover to Cloudinary...
+                                Uploading Cover Photo...
                               </>
                             ) : (
                               <>📷 Choose Primary Cover Photo & Upload</>
@@ -7197,7 +6419,7 @@ export default function AdminPage() {
                             <input
                               required
                               type="text"
-                              placeholder="https://res.cloudinary.com/... or https://images.unsplash.com/..."
+                              placeholder="https://..."
                               value={productFormData.image}
                               onBlur={() => setProductTouched((prev) => ({ ...prev, image: true }))}
                               onChange={(e) => {
@@ -7511,7 +6733,7 @@ export default function AdminPage() {
                               letterSpacing: '0.5px',
                             }}
                           >
-                            Live Storefront Preview
+                            Storefront Preview
                           </span>
                           <span style={{ fontSize: '0.7rem', color: '#10b981', fontWeight: 600 }}>
                             ● Real-time render
@@ -8000,7 +7222,7 @@ export default function AdminPage() {
                       <p style={{ margin: '0 auto 1.25rem', maxWidth: '420px', fontSize: '0.85rem', color: '#688c99' }}>
                         {productSearch
                           ? `No sarees found matching "${productSearch}". Try clearing your search.`
-                          : 'Click below to load the live collection catalog from MongoDB.'}
+                          : 'Click below to load the collection catalog.'}
                       </p>
                       <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
                         {productSearch && (
@@ -8017,7 +7239,7 @@ export default function AdminPage() {
                             border: '1px solid #d4af37',
                           }}
                         >
-                          <RefreshCw size={14} className="mr-1" /> Refresh from Database
+                          <RefreshCw size={14} className="mr-1" /> Refresh
                         </Button>
                       </div>
                     </div>
@@ -8484,8 +7706,8 @@ export default function AdminPage() {
                   </DialogTitle>
                   <p style={{ margin: '0 0 1.25rem', fontSize: '0.8rem', color: '#688c99' }}>
                     {customerModalMode === 'create'
-                      ? 'Create an authenticated patron profile in MongoDB Atlas.'
-                      : 'Update contact details, delivery address, or security password.'}
+                      ? 'Create a new customer profile.'
+                      : 'Update contact details, delivery address, or password.'}
                   </p>
 
                   {customerFormError && (
@@ -8734,31 +7956,8 @@ export default function AdminPage() {
                     Customer Reviews & Patron Photos ({reviews.length})
                   </h2>
                   <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: '#688c99' }}>
-                    Verified patron star ratings, drape feedback, and real photos stored live in MongoDB Atlas.
+                    Verified customer ratings, feedback, and photos.
                   </p>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <button
-                    onClick={fetchAllData}
-                    disabled={refreshing}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      padding: '0.55rem 0.95rem',
-                      borderRadius: '0.5rem',
-                      background: '#f8fafc',
-                      color: '#092330',
-                      border: '1px solid #cbd5e1',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <RefreshCw size={14} className={refreshing ? 'spin' : ''} />
-                    <span>{refreshing ? 'Syncing...' : 'Live Refresh'}</span>
-                  </button>
                 </div>
               </div>
 
@@ -9458,58 +8657,11 @@ export default function AdminPage() {
                       fontWeight: 700,
                     }}
                   >
-                    Customer Inquiries & Concierge Desk
+                    Customer Inquiries
                   </h2>
                   <p style={{ margin: 0, fontSize: '0.85rem', color: '#527482' }}>
-                    Messages submitted from the Contact Us page and saree consultation requests sync here in real time.
+                    Messages submitted from the Contact Us page and saree consultation requests.
                   </p>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      color: '#047857',
-                      background: 'rgba(16, 185, 129, 0.12)',
-                      padding: '0.35rem 0.75rem',
-                      borderRadius: '999px',
-                      border: '1px solid rgba(16, 185, 129, 0.3)',
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: '7px',
-                        height: '7px',
-                        borderRadius: '50%',
-                        background: '#10b981',
-                        display: 'inline-block',
-                      }}
-                    />
-                    Live Sync Active
-                  </span>
-                  <button
-                    onClick={fetchAllData}
-                    disabled={refreshing}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      background: '#f8fafb',
-                      border: '1px solid #dce8ec',
-                      borderRadius: '0.5rem',
-                      padding: '0.45rem 0.85rem',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      color: '#092330',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
-                    Refresh
-                  </button>
                 </div>
               </div>
 
@@ -10044,11 +9196,11 @@ export default function AdminPage() {
                                   }}
                                 />
                                 <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#092330' }}>
-                                  Live Concierge Direct Message · {inq.name}
+                                  Concierge Message · {inq.name}
                                 </span>
                               </div>
                               <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                                Real-Time WebSocket Active
+                                Direct Message
                               </span>
                             </div>
 
@@ -10273,8 +9425,7 @@ export default function AdminPage() {
                   Storefront Branding & Configuration
                 </h3>
                 <p style={{ color: '#527482', fontSize: '0.85rem', margin: '0 0 1.5rem' }}>
-                  Update store title, hero banner, logo image, and customer support contact details saved in MongoDB
-                  Atlas.
+                  Update store title, hero banner, logo image, and customer support contact details.
                 </p>
 
                 <form
@@ -10698,102 +9849,51 @@ export default function AdminPage() {
             </div>
           )}
 
-          {/* TAB: ADMIN PROFILE & DATA HUB */}
+          {/* TAB: ADMIN PROFILE */}
           {activeTab === 'profile' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? '1rem' : '1.5rem' }}>
-              {/* 1. Executive Admin Profile Card */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? '0.85rem' : '1.25rem', maxWidth: '860px' }}>
+              {/* 1. Admin Profile Card */}
               <div
                 style={{
-                  background: isMobile ? '#ffffff' : 'linear-gradient(135deg, #061821 0%, #0a2432 55%, #071922 100%)',
-                  borderRadius: isMobile ? '12px' : '16px',
-                  padding: isMobile ? '1rem' : '1.75rem 2rem',
-                  border: isMobile ? '1px solid #e2e8f0' : '1px solid rgba(212, 175, 55, 0.4)',
-                  boxShadow: isMobile ? '0 1px 4px rgba(9, 35, 48, 0.04)' : '0 8px 24px rgba(9, 35, 48, 0.2)',
+                  background: '#ffffff',
+                  borderRadius: '12px',
+                  padding: isMobile ? '1rem' : '1.5rem',
+                  border: '1px solid #e2e8f0',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   flexWrap: 'wrap',
                   gap: '1rem',
-                  position: 'relative',
-                  overflow: 'hidden',
                 }}
               >
-                {!isMobile && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '0.85rem' : '1rem', minWidth: 0, flex: 1 }}>
                   <div
                     style={{
-                      position: 'absolute',
-                      top: '-30px',
-                      right: '-30px',
-                      width: '140px',
-                      height: '140px',
+                      width: isMobile ? '48px' : '56px',
+                      height: isMobile ? '48px' : '56px',
                       borderRadius: '50%',
-                      background: 'radial-gradient(circle, rgba(212, 175, 55, 0.2) 0%, transparent 70%)',
-                      pointerEvents: 'none',
-                    }}
-                  />
-                )}
-                <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '0.85rem' : '1.25rem', position: 'relative', zIndex: 1, minWidth: 0, flex: 1 }}>
-                  <div
-                    style={{
-                      width: isMobile ? '48px' : '64px',
-                      height: isMobile ? '48px' : '64px',
-                      borderRadius: '50%',
-                      background: isMobile ? '#092330' : 'linear-gradient(135deg, #d4af37 0%, #aa820a 100%)',
-                      border: isMobile ? '2px solid #d4af37' : '2.5px solid #ffffff',
+                      background: '#092330',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: isMobile ? '#d4af37' : '#061821',
-                      fontSize: isMobile ? '1.2rem' : '1.65rem',
-                      fontWeight: 800,
-                      boxShadow: isMobile ? 'none' : '0 4px 14px rgba(212, 175, 55, 0.45)',
+                      color: '#ffffff',
+                      fontSize: isMobile ? '1.15rem' : '1.35rem',
+                      fontWeight: 700,
                       flexShrink: 0,
                     }}
                   >
                     {activeUser?.name ? activeUser.name.charAt(0).toUpperCase() : 'A'}
                   </div>
                   <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.2rem' }}>
-                      <span
-                        style={{
-                          fontSize: isMobile ? '0.64rem' : '0.72rem',
-                          fontWeight: 700,
-                          letterSpacing: '0.6px',
-                          textTransform: 'uppercase',
-                          color: isMobile ? '#b59028' : '#d4af37',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.3rem',
-                        }}
-                      >
-                        <ShieldCheck size={isMobile ? 12 : 14} /> Administrator
-                      </span>
-                      <span
-                        style={{
-                          fontSize: '0.64rem',
-                          fontWeight: 600,
-                          padding: '0.1rem 0.45rem',
-                          borderRadius: '999px',
-                          background: isMobile ? 'rgba(16, 185, 129, 0.1)' : 'rgba(34, 197, 94, 0.15)',
-                          color: isMobile ? '#047857' : '#4ade80',
-                          border: isMobile ? '1px solid rgba(16, 185, 129, 0.25)' : '1px solid rgba(34, 197, 94, 0.3)',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.3rem',
-                        }}
-                      >
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
-                        Active
-                      </span>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.15rem' }}>
+                      Administrator
                     </div>
                     <h2
                       style={{
                         margin: 0,
-                        fontSize: isMobile ? '1.1rem' : '1.45rem',
+                        fontSize: isMobile ? '1.1rem' : '1.3rem',
                         fontWeight: 700,
-                        color: isMobile ? '#092330' : '#ffffff',
-                        fontFamily: isMobile ? 'Manrope, sans-serif' : 'Cormorant Garamond, serif',
-                        letterSpacing: isMobile ? '0' : '0.3px',
+                        color: '#092330',
                       }}
                     >
                       {activeUser?.name || 'Bamas Admin'}
@@ -10805,17 +9905,17 @@ export default function AdminPage() {
                         gap: '0.75rem',
                         flexWrap: 'wrap',
                         marginTop: '0.2rem',
-                        fontSize: isMobile ? '0.72rem' : '0.82rem',
-                        color: isMobile ? '#64748b' : '#93b6c2',
+                        fontSize: '0.8rem',
+                        color: '#64748b',
                       }}
                     >
                       <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                        <Mail size={13} style={{ color: '#d4af37' }} />
+                        <Mail size={13} />
                         {activeUser?.email || 'admin@bamas.com'}
                       </span>
                       {activeUser?.phone && (
                         <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                          <Phone size={13} style={{ color: '#d4af37' }} />
+                          <Phone size={13} />
                           {activeUser.phone}
                         </span>
                       )}
@@ -10823,54 +9923,44 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* Edit Profile Button on Card */}
-                <div style={{ position: 'relative', zIndex: 1 }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsEditingAdminProfile(!isEditingAdminProfile);
-                      if (!isEditingAdminProfile) {
-                        setAdminProfileName(activeUser?.name || 'Bamas Admin');
-                        setAdminProfilePhone(activeUser?.phone || '+91 98765 43210');
-                        setAdminProfilePassword('');
-                        setAdminProfileFeedback(null);
-                      }
-                    }}
-                    style={{
-                      background: isMobile
-                        ? isEditingAdminProfile ? '#fef2f2' : '#f8fafc'
-                        : isEditingAdminProfile ? 'rgba(239, 68, 68, 0.15)' : 'rgba(212, 175, 55, 0.15)',
-                      color: isMobile
-                        ? isEditingAdminProfile ? '#b91c1c' : '#092330'
-                        : isEditingAdminProfile ? '#f87171' : '#d4af37',
-                      border: isMobile
-                        ? isEditingAdminProfile ? '1px solid #fecaca' : '1px solid #cbd5e1'
-                        : isEditingAdminProfile ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid rgba(212, 175, 55, 0.5)',
-                      padding: isMobile ? '0.45rem 0.8rem' : '0.55rem 1.15rem',
-                      borderRadius: '8px',
-                      fontSize: isMobile ? '0.76rem' : '0.84rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.4rem',
-                      transition: 'all 0.2s ease',
-                      boxShadow: isMobile ? 'none' : '0 2px 8px rgba(0, 0, 0, 0.2)',
-                    }}
-                  >
-                    {isEditingAdminProfile ? (
-                      <>
-                        <X size={15} />
-                        <span>Cancel</span>
-                      </>
-                    ) : (
-                      <>
-                        <Edit size={15} />
-                        <span>Edit Profile</span>
-                      </>
-                    )}
-                  </button>
-                </div>
+                {/* Edit Profile Button */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsEditingAdminProfile(!isEditingAdminProfile);
+                    if (!isEditingAdminProfile) {
+                      setAdminProfileName(activeUser?.name || 'Bamas Admin');
+                      setAdminProfilePhone(activeUser?.phone || '+91 98765 43210');
+                      setAdminProfilePassword('');
+                      setAdminProfileFeedback(null);
+                    }
+                  }}
+                  style={{
+                    background: isEditingAdminProfile ? '#fef2f2' : '#f8fafc',
+                    color: isEditingAdminProfile ? '#b91c1c' : '#092330',
+                    border: isEditingAdminProfile ? '1px solid #fecaca' : '1px solid #cbd5e1',
+                    padding: '0.5rem 0.9rem',
+                    borderRadius: '8px',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.4rem',
+                  }}
+                >
+                  {isEditingAdminProfile ? (
+                    <>
+                      <X size={14} />
+                      <span>Cancel</span>
+                    </>
+                  ) : (
+                    <>
+                      <Edit size={14} />
+                      <span>Edit Profile</span>
+                    </>
+                  )}
+                </button>
               </div>
 
               {/* Profile Edit Form: Shown ONLY when Edit is clicked */}
@@ -11107,10 +10197,10 @@ export default function AdminPage() {
                 </div>
               )}
 
-              {/* Interactive Collapsible Management & Data Buttons */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              {/* Management Sections */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
 
-                {/* 2. Store Performance & Live Data */}
+                {/* Store Overview */}
                 {(() => {
                   const isOpen = profileExpandedSection === 'storeData';
                   return (
@@ -11118,11 +10208,8 @@ export default function AdminPage() {
                       style={{
                         background: '#ffffff',
                         borderRadius: '12px',
-                        border: '1px solid',
-                        borderColor: isOpen ? '#d4af37' : '#e2e8f0',
+                        border: '1px solid #e2e8f0',
                         overflow: 'hidden',
-                        boxShadow: isOpen ? '0 4px 16px rgba(9, 35, 48, 0.08)' : '0 1px 3px rgba(9, 35, 48, 0.03)',
-                        transition: 'all 0.2s ease',
                       }}
                     >
                       <div
@@ -11133,17 +10220,16 @@ export default function AdminPage() {
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           cursor: 'pointer',
-                          background: isOpen ? '#fcfbf8' : '#ffffff',
-                          transition: 'background 0.2s',
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
                           <div
                             style={{
-                              width: '38px',
-                              height: '38px',
+                              width: '36px',
+                              height: '36px',
                               borderRadius: '8px',
-                              background: 'rgba(9, 35, 48, 0.08)',
+                              background: '#f8fafc',
+                              border: '1px solid #e2e8f0',
                               color: '#092330',
                               display: 'flex',
                               alignItems: 'center',
@@ -11151,34 +10237,31 @@ export default function AdminPage() {
                               flexShrink: 0,
                             }}
                           >
-                            <LayoutDashboard size={19} />
+                            <LayoutDashboard size={18} />
                           </div>
                           <div>
-                            <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#092330' }}>
-                              Store Performance & Live Data
+                            <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#092330' }}>
+                              Store Summary
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                              Total revenue, orders, catalog sarees & inquiries
+                            <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                              Revenue, orders, catalog & inquiries
                             </div>
                           </div>
                         </div>
-                        <div
+                        <ChevronDown
+                          size={18}
                           style={{
-                            color: isOpen ? '#d4af37' : '#94a3b8',
+                            color: '#94a3b8',
                             transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
                             transition: 'transform 0.2s ease',
-                            display: 'flex',
-                            alignItems: 'center',
                           }}
-                        >
-                          <ChevronDown size={18} />
-                        </div>
+                        />
                       </div>
 
                       {isOpen && (
                         <div
                           style={{
-                            padding: isMobile ? '1rem' : '1.25rem',
+                            padding: isMobile ? '0.85rem 1rem' : '1rem 1.25rem',
                             borderTop: '1px solid #f1f5f9',
                             background: '#fafbfc',
                           }}
@@ -11187,42 +10270,38 @@ export default function AdminPage() {
                             style={{
                               display: 'grid',
                               gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(3, minmax(0, 1fr))',
-                              gap: isMobile ? '0.65rem' : '0.85rem',
+                              gap: '0.65rem',
                             }}
                           >
                             <div
                               onClick={() => setActiveTab('bookings')}
                               style={{
                                 background: '#ffffff',
-                                borderRadius: '10px',
-                                padding: '0.85rem',
+                                borderRadius: '8px',
+                                padding: '0.75rem',
                                 border: '1px solid #e2e8f0',
                                 cursor: 'pointer',
                               }}
                             >
-                              <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748b' }}>Total Revenue</div>
-                              <div style={{ fontSize: isMobile ? '1.15rem' : '1.35rem', fontWeight: 800, color: '#092330', marginTop: '0.2rem' }}>
+                              <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Total Revenue</div>
+                              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#092330', marginTop: '0.15rem' }}>
                                 ₹{(paymentStats?.totalRevenue || stats?.overview?.totalRevenue || 0).toLocaleString('en-IN')}
                               </div>
-                              <div style={{ fontSize: '0.66rem', color: '#b59028', fontWeight: 600, marginTop: '0.15rem' }}>Paid collected</div>
                             </div>
 
                             <div
                               onClick={() => setActiveTab('bookings')}
                               style={{
                                 background: '#ffffff',
-                                borderRadius: '10px',
-                                padding: '0.85rem',
+                                borderRadius: '8px',
+                                padding: '0.75rem',
                                 border: '1px solid #e2e8f0',
                                 cursor: 'pointer',
                               }}
                             >
-                              <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748b' }}>Bookings & Orders</div>
-                              <div style={{ fontSize: isMobile ? '1.15rem' : '1.35rem', fontWeight: 800, color: '#092330', marginTop: '0.2rem' }}>
+                              <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Orders</div>
+                              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#092330', marginTop: '0.15rem' }}>
                                 {stats?.overview?.totalOrders || orders.length}
-                              </div>
-                              <div style={{ fontSize: '0.66rem', color: '#092330', fontWeight: 600, marginTop: '0.15rem' }}>
-                                {stats?.overview?.pendingOrders || 0} pending
                               </div>
                             </div>
 
@@ -11230,68 +10309,64 @@ export default function AdminPage() {
                               onClick={() => setActiveTab('collections')}
                               style={{
                                 background: '#ffffff',
-                                borderRadius: '10px',
-                                padding: '0.85rem',
+                                borderRadius: '8px',
+                                padding: '0.75rem',
                                 border: '1px solid #e2e8f0',
                                 cursor: 'pointer',
                               }}
                             >
-                              <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748b' }}>Catalog Sarees</div>
-                              <div style={{ fontSize: isMobile ? '1.15rem' : '1.35rem', fontWeight: 800, color: '#092330', marginTop: '0.2rem' }}>
+                              <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Catalog Sarees</div>
+                              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#092330', marginTop: '0.15rem' }}>
                                 {stats?.overview?.totalProducts || products.length}
                               </div>
-                              <div style={{ fontSize: '0.66rem', color: '#0e7490', fontWeight: 600, marginTop: '0.15rem' }}>Active pieces</div>
                             </div>
 
                             <div
                               onClick={() => setActiveTab('customers')}
                               style={{
                                 background: '#ffffff',
-                                borderRadius: '10px',
-                                padding: '0.85rem',
+                                borderRadius: '8px',
+                                padding: '0.75rem',
                                 border: '1px solid #e2e8f0',
                                 cursor: 'pointer',
                               }}
                             >
-                              <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748b' }}>Customers</div>
-                              <div style={{ fontSize: isMobile ? '1.15rem' : '1.35rem', fontWeight: 800, color: '#092330', marginTop: '0.2rem' }}>
+                              <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Customers</div>
+                              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#092330', marginTop: '0.15rem' }}>
                                 {stats?.overview?.totalUsers || customers.length}
                               </div>
-                              <div style={{ fontSize: '0.66rem', color: '#16a34a', fontWeight: 600, marginTop: '0.15rem' }}>Patron accounts</div>
                             </div>
 
                             <div
                               onClick={() => setActiveTab('reviews')}
                               style={{
                                 background: '#ffffff',
-                                borderRadius: '10px',
-                                padding: '0.85rem',
+                                borderRadius: '8px',
+                                padding: '0.75rem',
                                 border: '1px solid #e2e8f0',
                                 cursor: 'pointer',
                               }}
                             >
-                              <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748b' }}>Customer Reviews</div>
-                              <div style={{ fontSize: isMobile ? '1.15rem' : '1.35rem', fontWeight: 800, color: '#092330', marginTop: '0.2rem' }}>
+                              <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Reviews</div>
+                              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#092330', marginTop: '0.15rem' }}>
                                 {reviews.length}
                               </div>
-                              <div style={{ fontSize: '0.66rem', color: '#ca8a04', fontWeight: 600, marginTop: '0.15rem' }}>Verified drapes</div>
                             </div>
 
                             <div
                               onClick={() => setActiveTab('inquiries')}
                               style={{
                                 background: '#ffffff',
-                                borderRadius: '10px',
-                                padding: '0.85rem',
+                                borderRadius: '8px',
+                                padding: '0.75rem',
                                 border: '1px solid #e2e8f0',
                                 cursor: 'pointer',
                               }}
                             >
-                              <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748b' }}>Client Inquiries</div>
-                              <div style={{ fontSize: isMobile ? '1.15rem' : '1.35rem', fontWeight: 800, color: '#092330', marginTop: '0.2rem' }}>
+                              <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Inquiries</div>
+                              <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#092330', marginTop: '0.15rem' }}>
                                 {inquiries.length}
                               </div>
-                              <div style={{ fontSize: '0.66rem', color: '#c2410c', fontWeight: 600, marginTop: '0.15rem' }}>Styling requests</div>
                             </div>
                           </div>
                         </div>
@@ -11300,390 +10375,177 @@ export default function AdminPage() {
                   );
                 })()}
 
-                {/* Payments & Live UPI Gateways */}
+                {/* Payments & UPI */}
                 <div
                   onClick={() => setActiveTab('payments')}
                   style={{
                     background: '#ffffff',
                     borderRadius: '12px',
-                    border: '1.5px solid rgba(212, 175, 55, 0.4)',
-                    overflow: 'hidden',
-                    boxShadow: '0 2px 8px rgba(9, 35, 48, 0.04)',
+                    border: '1px solid #e2e8f0',
+                    padding: isMobile ? '0.85rem 1rem' : '1rem 1.25rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
                     cursor: 'pointer',
-                    transition: 'all 0.2s ease',
                   }}
                 >
-                  <div
-                    style={{
-                      padding: isMobile ? '0.85rem 1rem' : '1rem 1.25rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      background: '#fffdf7',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                      <div
-                        style={{
-                          width: '38px',
-                          height: '38px',
-                          borderRadius: '8px',
-                          background: 'rgba(212, 175, 55, 0.2)',
-                          color: '#aa820a',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0,
-                        }}
-                      >
-                        <CreditCard size={19} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                    <div
+                      style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '8px',
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
+                        color: '#092330',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <CreditCard size={18} />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#092330' }}>
+                        Payments & UPI Settings
                       </div>
-                      <div>
-                        <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#092330', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          Payments & UPI Gateways
-                          <span style={{ fontSize: '0.62rem', background: '#d1fae5', color: '#047857', padding: '1px 5px', borderRadius: '4px', fontWeight: 700 }}>
-                            LIVE
-                          </span>
-                        </div>
-                        <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                          Manage real-time QR code, UPI IDs & transaction audit ledger
-                        </div>
+                      <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                        QR codes, UPI IDs & transactions
                       </div>
                     </div>
-                    <ArrowRight size={16} color="#d4af37" />
                   </div>
+                  <ChevronRight size={18} color="#94a3b8" />
                 </div>
 
-                {/* 3. Registered Customers */}
-                {(() => {
-                  const isOpen = profileExpandedSection === 'customers';
-                  return (
+                {/* Customers */}
+                <div
+                  onClick={() => { setActiveTab('customers'); setIsEditingProductView(false); }}
+                  style={{
+                    background: '#ffffff',
+                    borderRadius: '12px',
+                    border: '1px solid #e2e8f0',
+                    padding: isMobile ? '0.85rem 1rem' : '1rem 1.25rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
                     <div
                       style={{
-                        background: '#ffffff',
-                        borderRadius: '12px',
-                        border: '1px solid',
-                        borderColor: isOpen ? '#16a34a' : '#e2e8f0',
-                        overflow: 'hidden',
-                        boxShadow: isOpen ? '0 4px 16px rgba(9, 35, 48, 0.08)' : '0 1px 3px rgba(9, 35, 48, 0.03)',
-                        transition: 'all 0.2s ease',
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '8px',
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
+                        color: '#092330',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
                       }}
                     >
-                      <div
-                        onClick={() => toggleProfileSection('customers')}
-                        style={{
-                          padding: isMobile ? '0.85rem 1rem' : '1rem 1.25rem',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          cursor: 'pointer',
-                          background: isOpen ? '#f0fdf4' : '#ffffff',
-                          transition: 'background 0.2s',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                          <div
-                            style={{
-                              width: '38px',
-                              height: '38px',
-                              borderRadius: '8px',
-                              background: 'rgba(22, 163, 74, 0.1)',
-                              color: '#16a34a',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0,
-                            }}
-                          >
-                            <Users size={19} />
-                          </div>
-                          <div>
-                            <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#092330' }}>
-                              Registered Customers
-                            </div>
-                            <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                              {customers.length} customer accounts & permissions
-                            </div>
-                          </div>
-                        </div>
-                        <div
-                          style={{
-                            color: isOpen ? '#16a34a' : '#94a3b8',
-                            transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                            transition: 'transform 0.2s ease',
-                            display: 'flex',
-                            alignItems: 'center',
-                          }}
-                        >
-                          <ChevronDown size={18} />
-                        </div>
-                      </div>
-
-                      {isOpen && (
-                        <div
-                          style={{
-                            padding: isMobile ? '1rem' : '1.25rem',
-                            borderTop: '1px solid #f1f5f9',
-                            background: '#fafbfc',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                            <span style={{ fontSize: '0.78rem', color: '#334155', fontWeight: 600 }}>
-                              Total Registered Patrons: <strong>{customers.length}</strong>
-                            </span>
-                            <span style={{ fontSize: '0.72rem', color: '#16a34a', fontWeight: 600 }}>Active Directory</span>
-                          </div>
-                          <p style={{ margin: '0 0 1rem', fontSize: '0.75rem', color: '#64748b', lineHeight: 1.4 }}>
-                            Manage customer profiles, order history, addresses, and permissions directly in the administrative suite.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => { setActiveTab('customers'); setIsEditingProductView(false); }}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.4rem',
-                              padding: '0.55rem 1rem',
-                              borderRadius: '8px',
-                              background: '#16a34a',
-                              color: '#ffffff',
-                              border: 'none',
-                              fontSize: '0.8rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <span>Open Customers Directory</span>
-                            <ArrowRight size={14} />
-                          </button>
-                        </div>
-                      )}
+                      <Users size={18} />
                     </div>
-                  );
-                })()}
+                    <div>
+                      <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#092330' }}>
+                        Customers
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                        {customers.length} registered accounts
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight size={18} color="#94a3b8" />
+                </div>
 
-                {/* 4. Customer Drape Reviews */}
-                {(() => {
-                  const isOpen = profileExpandedSection === 'reviews';
-                  return (
+                {/* Reviews */}
+                <div
+                  onClick={() => { setActiveTab('reviews'); setIsEditingProductView(false); }}
+                  style={{
+                    background: '#ffffff',
+                    borderRadius: '12px',
+                    border: '1px solid #e2e8f0',
+                    padding: isMobile ? '0.85rem 1rem' : '1rem 1.25rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
                     <div
                       style={{
-                        background: '#ffffff',
-                        borderRadius: '12px',
-                        border: '1px solid',
-                        borderColor: isOpen ? '#ca8a04' : '#e2e8f0',
-                        overflow: 'hidden',
-                        boxShadow: isOpen ? '0 4px 16px rgba(9, 35, 48, 0.08)' : '0 1px 3px rgba(9, 35, 48, 0.03)',
-                        transition: 'all 0.2s ease',
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '8px',
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
+                        color: '#092330',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
                       }}
                     >
-                      <div
-                        onClick={() => toggleProfileSection('reviews')}
-                        style={{
-                          padding: isMobile ? '0.85rem 1rem' : '1rem 1.25rem',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          cursor: 'pointer',
-                          background: isOpen ? '#fefce8' : '#ffffff',
-                          transition: 'background 0.2s',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                          <div
-                            style={{
-                              width: '38px',
-                              height: '38px',
-                              borderRadius: '8px',
-                              background: 'rgba(202, 138, 4, 0.12)',
-                              color: '#ca8a04',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0,
-                            }}
-                          >
-                            <Star size={19} />
-                          </div>
-                          <div>
-                            <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#092330' }}>
-                              Customer Drape Reviews
-                            </div>
-                            <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                              {reviews.length} ratings & patron drape photos
-                            </div>
-                          </div>
-                        </div>
-                        <div
-                          style={{
-                            color: isOpen ? '#ca8a04' : '#94a3b8',
-                            transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                            transition: 'transform 0.2s ease',
-                            display: 'flex',
-                            alignItems: 'center',
-                          }}
-                        >
-                          <ChevronDown size={18} />
-                        </div>
-                      </div>
-
-                      {isOpen && (
-                        <div
-                          style={{
-                            padding: isMobile ? '1rem' : '1.25rem',
-                            borderTop: '1px solid #f1f5f9',
-                            background: '#fafbfc',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
-                            <span style={{ fontSize: '0.78rem', color: '#334155', fontWeight: 600 }}>
-                              Total Reviews: <strong>{reviews.length}</strong>
-                            </span>
-                            <span style={{ fontSize: '0.72rem', color: '#ca8a04', fontWeight: 600 }}>
-                              {reviews.filter((r: any) => r.isVerifiedBuyer).length} Verified Patron Photos
-                            </span>
-                          </div>
-                          <p style={{ margin: '0 0 1rem', fontSize: '0.75rem', color: '#64748b', lineHeight: 1.4 }}>
-                            Moderate verified purchaser reviews, curate photo testimonials, and feature standout drape pictures across the storefront.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => { setActiveTab('reviews'); setIsEditingProductView(false); }}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.4rem',
-                              padding: '0.55rem 1rem',
-                              borderRadius: '8px',
-                              background: '#ca8a04',
-                              color: '#ffffff',
-                              border: 'none',
-                              fontSize: '0.8rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <span>Manage & Moderate Reviews</span>
-                            <ArrowRight size={14} />
-                          </button>
-                        </div>
-                      )}
+                      <Star size={18} />
                     </div>
-                  );
-                })()}
+                    <div>
+                      <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#092330' }}>
+                        Customer Reviews
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                        {reviews.length} reviews
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight size={18} color="#94a3b8" />
+                </div>
 
-                {/* 5. Storefront Configuration */}
-                {(() => {
-                  const isOpen = profileExpandedSection === 'settings';
-                  return (
+                {/* Storefront Settings */}
+                <div
+                  onClick={() => { setActiveTab('settings'); setIsEditingProductView(false); }}
+                  style={{
+                    background: '#ffffff',
+                    borderRadius: '12px',
+                    border: '1px solid #e2e8f0',
+                    padding: isMobile ? '0.85rem 1rem' : '1rem 1.25rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
                     <div
                       style={{
-                        background: '#ffffff',
-                        borderRadius: '12px',
-                        border: '1px solid',
-                        borderColor: isOpen ? '#d4af37' : '#e2e8f0',
-                        overflow: 'hidden',
-                        boxShadow: isOpen ? '0 4px 16px rgba(9, 35, 48, 0.08)' : '0 1px 3px rgba(9, 35, 48, 0.03)',
-                        transition: 'all 0.2s ease',
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '8px',
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
+                        color: '#092330',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
                       }}
                     >
-                      <div
-                        onClick={() => toggleProfileSection('settings')}
-                        style={{
-                          padding: isMobile ? '0.85rem 1rem' : '1rem 1.25rem',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          cursor: 'pointer',
-                          background: isOpen ? '#fcfbf8' : '#ffffff',
-                          transition: 'background 0.2s',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                          <div
-                            style={{
-                              width: '38px',
-                              height: '38px',
-                              borderRadius: '8px',
-                              background: 'rgba(212, 175, 55, 0.15)',
-                              color: '#b59028',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0,
-                            }}
-                          >
-                            <Settings size={19} />
-                          </div>
-                          <div>
-                            <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#092330' }}>
-                              Storefront Configuration
-                            </div>
-                            <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-                              Brand name, hero banner & contact numbers
-                            </div>
-                          </div>
-                        </div>
-                        <div
-                          style={{
-                            color: isOpen ? '#d4af37' : '#94a3b8',
-                            transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                            transition: 'transform 0.2s ease',
-                            display: 'flex',
-                            alignItems: 'center',
-                          }}
-                        >
-                          <ChevronDown size={18} />
-                        </div>
-                      </div>
-
-                      {isOpen && (
-                        <div
-                          style={{
-                            padding: isMobile ? '1rem' : '1.25rem',
-                            borderTop: '1px solid #f1f5f9',
-                            background: '#fafbfc',
-                          }}
-                        >
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '1rem', fontSize: '0.78rem' }}>
-                            <div>
-                              <span style={{ color: '#64748b' }}>Brand Name:</span>{' '}
-                              <strong style={{ color: '#092330' }}>{siteConfig.brandName || 'Bamas Collection'}</strong>
-                            </div>
-                            <div>
-                              <span style={{ color: '#64748b' }}>Concierge Support:</span>{' '}
-                              <strong style={{ color: '#092330' }}>{siteConfig.contactPhone || '+91 98765 43210'}</strong>
-                            </div>
-                            <div>
-                              <span style={{ color: '#64748b' }}>Support Email:</span>{' '}
-                              <strong style={{ color: '#092330' }}>{siteConfig.contactEmail || 'support@bamascollections.com'}</strong>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => { setActiveTab('settings'); setIsEditingProductView(false); }}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.4rem',
-                              padding: '0.55rem 1rem',
-                              borderRadius: '8px',
-                              background: '#092330',
-                              color: '#d4af37',
-                              border: '1px solid #d4af37',
-                              fontSize: '0.8rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <span>Edit Full Store Settings</span>
-                            <ArrowRight size={14} />
-                          </button>
-                        </div>
-                      )}
+                      <Settings size={18} />
                     </div>
-                  );
-                })()}
+                    <div>
+                      <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#092330' }}>
+                        Store Settings
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                        Brand name, banner & contact info
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight size={18} color="#94a3b8" />
+                </div>
 
                 {/* Sign Out Button */}
                 <button
@@ -11692,11 +10554,11 @@ export default function AdminPage() {
                   style={{
                     width: '100%',
                     padding: isMobile ? '0.85rem' : '0.95rem',
-                    borderRadius: '10px',
-                    background: 'rgba(239, 68, 68, 0.08)',
+                    borderRadius: '12px',
+                    background: '#ffffff',
                     color: '#dc2626',
-                    border: '1px solid rgba(239, 68, 68, 0.25)',
-                    fontWeight: 700,
+                    border: '1px solid #fecaca',
+                    fontWeight: 600,
                     fontSize: '0.88rem',
                     cursor: 'pointer',
                     display: 'flex',
@@ -12180,7 +11042,7 @@ export default function AdminPage() {
               />
               <div style={{ marginTop: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: '#092330', fontSize: '0.85rem', fontWeight: 600 }}>
                 <Camera size={16} color="#d4af37" />
-                <span>Verified Customer Drape Photo (Stored in Cloudinary)</span>
+                <span>Verified Customer Photo</span>
               </div>
             </div>
           )}

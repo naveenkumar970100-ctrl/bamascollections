@@ -463,7 +463,7 @@ export function ReviewModal({ open, order, item, onClose, onSuccess }: ReviewMod
                     {uploading ? (
                       <>
                         <LoaderCircle size={15} className="spin" style={{ marginRight: '6px' }} />
-                        Uploading to Cloudinary...
+                        Uploading photo...
                       </>
                     ) : (
                       <>

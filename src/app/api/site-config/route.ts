@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import SiteConfig from '@/models/SiteConfig';
 import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
+import { emitRealtime } from '@/lib/realtime-bus';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +43,7 @@ export async function PUT(req: NextRequest) {
       config = await SiteConfig.findByIdAndUpdate(config._id, body, { new: true });
     }
 
+    emitRealtime('config:updated', config);
     return jsonResponse({ data: config, message: 'Site configuration updated' });
   } catch (error: any) {
     return errorResponse(error.message, 500);

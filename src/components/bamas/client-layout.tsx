@@ -33,11 +33,11 @@ export function ClientLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
-      {!isAdminRoute && <SiteHeader />}
-      <div className={!isAdminRoute ? 'flex-1 customer-main-content' : 'flex-1'}>
+      {!isAdminRoute && !isAuthRoute && <SiteHeader />}
+      <div className={!isAdminRoute && !isAuthRoute ? 'flex-1 customer-main-content' : 'flex-1'}>
         {children}
       </div>
-      {!isAdminRoute && <MobileBottomBar />}
+      {!isAdminRoute && !isAuthRoute && <MobileBottomBar />}
       {!isAdminRoute && !isAuthRoute && !isProfileRoute && <SiteFooter />}
     </div>
   );

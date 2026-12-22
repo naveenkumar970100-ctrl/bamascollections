@@ -3,6 +3,7 @@ import connectDB from '@/lib/mongodb';
 import Order from '@/models/Order';
 import Payment from '@/models/Payment';
 import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
+import { emitRealtime } from '@/lib/realtime-bus';
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -42,6 +43,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
         // Non-blocking
       }
     }
+
+    emitRealtime('order:updated', updatedOrder);
 
     return jsonResponse({
       data: updatedOrder,

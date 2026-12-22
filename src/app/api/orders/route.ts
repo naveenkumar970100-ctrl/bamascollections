@@ -5,6 +5,7 @@ import User from '@/models/User';
 import Payment from '@/models/Payment';
 import Notification from '@/models/Notification';
 import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
+import { emitRealtime } from '@/lib/realtime-bus';
 
 export async function GET(req: NextRequest) {
   try {
@@ -154,7 +155,7 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-      await Notification.create({
+      const notif = await Notification.create({
         recipientRole: 'admin',
         sender: userId,
         senderName: normShipping.fullName,
@@ -163,9 +164,12 @@ export async function POST(req: NextRequest) {
         type: 'order',
         targetUrl: `/admin`,
       });
+      emitRealtime('notification:new', notif);
     } catch {
       // Non-blocking
     }
+
+    emitRealtime('order:new', order);
 
     return jsonResponse(
       {

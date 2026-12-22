@@ -1248,7 +1248,7 @@ export function BookingCheckout({
                 Confirming UPI Payment Authorization...
               </span>
               <span style={{ fontSize: '0.68rem', color: '#64748b' }}>
-                Registering booking in MongoDB Atlas & notifying master weavers
+                Confirming your order...
               </span>
             </div>
           ) : paymentState === 'success' ? (

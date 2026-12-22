@@ -124,8 +124,8 @@ export default function ProfilePage() {
       className="profile-page-container"
       style={{
         minHeight: '100vh',
-        background: user ? '#f8fafb' : '#ffffff',
-        padding: user ? '1.25rem 1rem calc(80px + env(safe-area-inset-bottom, 16px))' : '1.5rem 1rem calc(80px + env(safe-area-inset-bottom, 16px))',
+        background: user ? '#f8fafc' : '#ffffff',
+        padding: '1.25rem 1rem calc(80px + env(safe-area-inset-bottom, 16px))',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -139,62 +139,35 @@ export default function ProfilePage() {
           width: '100%',
           maxWidth: user ? '460px' : '980px',
           background: user ? '#ffffff' : 'transparent',
-          borderRadius: user ? '18px' : '0',
-          boxShadow: user ? '0 12px 40px rgba(9, 35, 48, 0.1)' : 'none',
-          border: user ? '1px solid rgba(212, 175, 55, 0.35)' : 'none',
+          borderRadius: user ? '14px' : '0',
+          boxShadow: user ? '0 2px 12px rgba(9, 35, 48, 0.05)' : 'none',
+          border: user ? '1px solid #e2e8f0' : 'none',
           overflow: 'hidden',
-          animation: 'fadeIn 0.2s ease-out',
         }}
       >
         {user ? (
-          /* Logged In Patron Card */
           <div>
-            {/* Header: Dark Navy Luxury Gradient */}
+            {/* Profile Header */}
             <div
               style={{
-                background: 'linear-gradient(135deg, #061821 0%, #0d2a38 100%)',
-                padding: '1.35rem 1.25rem',
-                color: '#ffffff',
-                borderBottom: '1px solid rgba(212, 175, 55, 0.25)',
-                position: 'relative',
+                background: '#ffffff',
+                padding: '1.25rem',
+                borderBottom: '1px solid #e2e8f0',
               }}
             >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginBottom: '0.65rem',
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: '0.7rem',
-                    color: '#d4af37',
-                    fontWeight: 700,
-                    letterSpacing: '0.12em',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  👑 {isAdmin ? 'ADMINISTRATOR' : 'BAMAS ROYAL PATRON'}
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.95rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem' }}>
                 <div
                   style={{
-                    width: '52px',
-                    height: '52px',
+                    width: '50px',
+                    height: '50px',
                     borderRadius: '50%',
-                    background: 'linear-gradient(135deg, #d4af37 0%, #b8972e 100%)',
-                    color: '#061821',
+                    background: '#092330',
+                    color: '#ffffff',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontWeight: 800,
-                    fontSize: '1.35rem',
-                    boxShadow: '0 3px 12px rgba(212, 175, 55, 0.4)',
-                    border: '2px solid #ffffff',
+                    fontWeight: 700,
+                    fontSize: '1.2rem',
                     flexShrink: 0,
                   }}
                 >
@@ -204,23 +177,22 @@ export default function ProfilePage() {
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <h2
                     style={{
-                      margin: '0 0 3px',
-                      fontSize: '1.25rem',
+                      margin: '0 0 2px',
+                      fontSize: '1.15rem',
                       fontWeight: 700,
-                      color: '#ffffff',
-                      fontFamily: 'Cormorant Garamond, serif',
+                      color: '#092330',
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                     }}
                   >
-                    {user.name || 'Valued Patron'}
+                    {user.name || 'Customer'}
                   </h2>
                   <p
                     style={{
                       margin: 0,
                       fontSize: '0.8rem',
-                      color: '#94a3b8',
+                      color: '#64748b',
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -229,8 +201,8 @@ export default function ProfilePage() {
                     {user.email}
                   </p>
                   {user.phone && (
-                    <p style={{ margin: '2px 0 0', fontSize: '0.74rem', color: '#d4af37' }}>
-                      📱 {user.phone}
+                    <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: '#475569' }}>
+                      {user.phone}
                     </p>
                   )}
                 </div>
@@ -610,7 +582,7 @@ export default function ProfilePage() {
                 </span>
               </div>
 
-              {/* 5. Live Concierge Support Chat */}
+              {/* 5. Concierge Support Chat */}
               <button
                 type="button"
                 onClick={() => setChatOpen(true)}
@@ -632,21 +604,8 @@ export default function ProfilePage() {
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                  <div style={{ position: 'relative' }}>
-                    <MessageSquare size={17} color="#d4af37" />
-                    <span
-                      style={{
-                        position: 'absolute',
-                        top: '-1px',
-                        right: '-2px',
-                        width: '6px',
-                        height: '6px',
-                        borderRadius: '50%',
-                        background: '#22c55e',
-                      }}
-                    />
-                  </div>
-                  <span>Live Concierge Chat</span>
+                  <MessageSquare size={17} color="#d4af37" />
+                  <span>Concierge Support</span>
                 </div>
                 <ChevronRight size={15} color="#94a3b8" />
               </button>

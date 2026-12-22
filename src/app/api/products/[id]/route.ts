@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server';
 import connectDB from '@/lib/mongodb';
 import Product from '@/models/Product';
 import { getAuthUser, jsonResponse, errorResponse } from '@/lib/auth';
+import { emitRealtime } from '@/lib/realtime-bus';
 import mongoose from 'mongoose';
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -51,6 +52,8 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       return errorResponse('Product not found', 404);
     }
 
+    emitRealtime('product:updated', product);
+
     return jsonResponse({
       data: product,
       message: 'Product updated successfully',
@@ -77,6 +80,8 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     if (!product) {
       return errorResponse('Product not found', 404);
     }
+
+    emitRealtime('product:updated', { id, deleted: true });
 
     return jsonResponse({
       message: 'Product deleted successfully',
